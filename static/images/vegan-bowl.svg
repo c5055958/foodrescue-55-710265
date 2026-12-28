@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
+  <rect width="600" height="400" fill="#d1e7dd"/>
+  <path d="M160 190 Q300 320 440 190 Z" fill="#198754" stroke="#0a3622" stroke-width="5"/>
+  <circle cx="250" cy="175" r="28" fill="#ffc107"/>
+  <circle cx="310" cy="165" r="32" fill="#20c997"/>
+  <circle cx="365" cy="180" r="24" fill="#fd7e14"/>
+  <text x="300" y="340" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#0a3622" text-anchor="middle">Vegan Grain Bowl</text>
+</svg>

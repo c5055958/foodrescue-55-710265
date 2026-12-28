@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d1e7dd"/>
+      <stop offset="100%" stop-color="#a3cfbb"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="270" r="140" fill="#198754" opacity="0.15"/>
+  <rect x="270" y="190" width="260" height="220" rx="18" fill="#c89d66" stroke="#8c6239" stroke-width="6"/>
+  <path d="M330 190 C330 130, 470 130, 470 190" fill="none" stroke="#8c6239" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="350" cy="295" r="34" fill="#ffc107"/>
+  <circle cx="445" cy="285" r="38" fill="#198754"/>
+  <circle cx="400" cy="335" r="32" fill="#dc3545"/>
+  <text x="400" y="475" font-family="system-ui, sans-serif" font-size="28" font-weight="700" fill="#0a3622" text-anchor="middle">Fresh Local Surplus Bags</text>
+</svg>
