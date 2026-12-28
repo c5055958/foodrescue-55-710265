@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}FoodRescue - Save Good Food, Save Money{% endblock %}
+
+{% block content %}
+<section class="hero-section p-5 mb-5 shadow-sm">
+    <div class="row align-items-center">
+        <div class="col-lg-8">
+            <h1 class="display-5 fw-bold mb-3">Save Good Food. Save Money.</h1>
+            <p class="lead mb-4">
+                Local cafes, bakeries, and restaurants post fresh surplus food bags at up to 70% off before closing time.
+                Reserve a bag today and help reduce local food waste.
+            </p>
+            {% if not session.get('user_id') %}
+                <a href="{{ url_for('register') }}" class="btn btn-warning btn-lg fw-semibold me-2">Get Started</a>
+                <a href="{{ url_for('login') }}" class="btn btn-outline-light btn-lg">Sign In</a>
+            {% else %}
+                <span class="badge bg-light text-success fs-6 p-2">Welcome back, {{ session.get('user_name') }}!</span>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<section aria-labelledby="how-it-works-heading" class="mb-5">
+    <h2 id="how-it-works-heading" class="h3 fw-bold text-center mb-4">How FoodRescue Works</h2>
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm feature-card">
+                <div class="card-body">
+                    <h3 class="h5 card-title text-success fw-bold">1. Browse Surplus Bags</h3>
+                    <p class="card-text text-muted">
+                        Discover discounted surprise bags from nearby bakeries, cafes, and grocers filtered by dietary needs.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm feature-card">
+                <div class="card-body">
+                    <h3 class="h5 card-title text-success fw-bold">2. Reserve Online</h3>
+                    <p class="card-text text-muted">
+                        Book your bag in seconds and get a confirmed pickup window before the shop closes.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm feature-card">
+                <div class="card-body">
+                    <h3 class="h5 card-title text-success fw-bold">3. Collect &amp; Enjoy</h3>
+                    <p class="card-text text-muted">
+                        Pick up your fresh food at a fraction of the price while supporting local businesses and the planet.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
