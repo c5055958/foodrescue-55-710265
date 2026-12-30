@@ -1,7 +1,9 @@
+import csv
+import io
 import os
 import random
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, Response, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db_connection, init_db
 
@@ -825,6 +827,110 @@ def admin_remove_listing(bag_id):
 
     flash("Listing removed from the marketplace.", "warning")
     return redirect(url_for("admin_panel"))
+
+
+@app.route("/export-csv")
+def export_csv():
+    """Export vendor surplus listings or reservations as a downloadable CSV file."""
+    if not session.get("user_id"):
+        flash("Please sign in to export CSV reports.", "warning")
+        return redirect(url_for("login"))
+
+    user_role = session.get("user_role", "customer")
+    if user_role not in ("vendor", "admin"):
+        flash("CSV exports are available to Food Vendors and Administrators.", "danger")
+        return redirect(url_for("dashboard"))
+
+    export_type = request.args.get("type", "listings").strip().lower()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    conn = get_db_connection()
+
+    if export_type == "reservations":
+        writer.writerow([
+            "Reservation Code",
+            "Surplus Bag",
+            "Shop Name",
+            "Customer Name",
+            "Customer Email",
+            "Pickup Name",
+            "Pickup Phone",
+            "Quantity",
+            "Total Price",
+            "Status",
+            "Created At",
+        ])
+        if user_role == "admin":
+            rows = conn.execute(
+                """
+                SELECT r.reservation_code, fb.title, fb.shop_name, u.full_name, u.email,
+                       r.pickup_name, r.pickup_phone, r.quantity, r.total_price, r.status, r.created_at
+                FROM reservations r
+                JOIN food_bags fb ON r.food_bag_id = fb.id
+                JOIN users u ON r.user_id = u.id
+                ORDER BY r.created_at DESC
+                """
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT r.reservation_code, fb.title, fb.shop_name, u.full_name, u.email,
+                       r.pickup_name, r.pickup_phone, r.quantity, r.total_price, r.status, r.created_at
+                FROM reservations r
+                JOIN food_bags fb ON r.food_bag_id = fb.id
+                JOIN users u ON r.user_id = u.id
+                WHERE fb.vendor_id = ?
+                ORDER BY r.created_at DESC
+                """,
+                (session["user_id"],),
+            ).fetchall()
+        for row in rows:
+            writer.writerow(list(row))
+        filename = "surplusbite_reservations.csv"
+    else:
+        writer.writerow([
+            "ID",
+            "Title",
+            "Shop Name",
+            "Location",
+            "Original Price",
+            "Discounted Price",
+            "Quantity Available",
+            "Pickup Window",
+            "Pickup Period",
+            "Status",
+            "Created At",
+        ])
+        if user_role == "admin":
+            rows = conn.execute(
+                """
+                SELECT id, title, shop_name, location, original_price, discounted_price,
+                       quantity_available, pickup_window, pickup_period, status, created_at
+                FROM food_bags
+                ORDER BY created_at DESC
+                """
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, title, shop_name, location, original_price, discounted_price,
+                       quantity_available, pickup_window, pickup_period, status, created_at
+                FROM food_bags
+                WHERE vendor_id = ?
+                ORDER BY created_at DESC
+                """,
+                (session["user_id"],),
+            ).fetchall()
+        for row in rows:
+            writer.writerow(list(row))
+        filename = "surplusbite_listings.csv"
+
+    conn.close()
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
 
 
 @app.route("/register", methods=["GET", "POST"])
