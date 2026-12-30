@@ -328,6 +328,111 @@ def post_surplus():
     return render_template("surplus_form.html", all_tags=all_tags, form_data=default_form, is_edit=False)
 
 
+@app.route("/edit-surplus/<int:bag_id>", methods=["GET", "POST"])
+def edit_surplus(bag_id):
+    """Allow the owning vendor (or admin) to edit an existing surplus food bag."""
+    if not session.get("user_id"):
+        flash("Please sign in to edit surplus listings.", "warning")
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+    bag = conn.execute(
+        "SELECT * FROM food_bags WHERE id = ? AND status != 'removed'",
+        (bag_id,),
+    ).fetchone()
+
+    if bag is None:
+        conn.close()
+        flash("Surplus food bag not found.", "warning")
+        return redirect(url_for("browse"))
+
+    if session.get("user_role") != "admin" and bag["vendor_id"] != session["user_id"]:
+        conn.close()
+        flash("You do not have permission to edit this listing.", "danger")
+        return redirect(url_for("bag_detail", bag_id=bag_id))
+
+    all_tags = conn.execute("SELECT id, name, slug FROM dietary_tags ORDER BY name ASC").fetchall()
+
+    if request.method == "POST":
+        cleaned, form_data, errors = _validate_surplus_form(request.form, is_edit=True)
+        if errors:
+            conn.close()
+            for err in errors:
+                flash(err, "danger")
+            return render_template(
+                "surplus_form.html",
+                all_tags=all_tags,
+                form_data=form_data,
+                is_edit=True,
+                bag_id=bag_id,
+            )
+
+        conn.execute(
+            """
+            UPDATE food_bags
+            SET title = ?, shop_name = ?, location = ?, description = ?,
+                original_price = ?, discounted_price = ?, quantity_available = ?,
+                pickup_window = ?, pickup_period = ?, pickup_instructions = ?, image_url = ?
+            WHERE id = ?
+            """,
+            (
+                cleaned["title"],
+                cleaned["shop_name"],
+                cleaned["location"],
+                cleaned["description"],
+                cleaned["original_price"],
+                cleaned["discounted_price"],
+                cleaned["quantity_available"],
+                cleaned["pickup_window"],
+                cleaned["pickup_period"],
+                cleaned["pickup_instructions"],
+                cleaned["image_url"],
+                bag_id,
+            ),
+        )
+        conn.execute("DELETE FROM food_bag_tags WHERE food_bag_id = ?", (bag_id,))
+        for tag_id in cleaned["tag_ids"]:
+            conn.execute(
+                "INSERT OR IGNORE INTO food_bag_tags (food_bag_id, tag_id) VALUES (?, ?)",
+                (bag_id, tag_id),
+            )
+        conn.commit()
+        conn.close()
+
+        flash("Surplus food bag updated successfully!", "success")
+        return redirect(url_for("bag_detail", bag_id=bag_id))
+
+    existing_tag_ids = [
+        row["tag_id"]
+        for row in conn.execute(
+            "SELECT tag_id FROM food_bag_tags WHERE food_bag_id = ?", (bag_id,)
+        ).fetchall()
+    ]
+    conn.close()
+
+    form_data = {
+        "title": bag["title"],
+        "shop_name": bag["shop_name"],
+        "location": bag["location"],
+        "description": bag["description"],
+        "original_price": f"{bag['original_price']:.2f}",
+        "discounted_price": f"{bag['discounted_price']:.2f}",
+        "quantity_available": bag["quantity_available"],
+        "pickup_window": bag["pickup_window"],
+        "pickup_period": bag["pickup_period"],
+        "pickup_instructions": bag["pickup_instructions"],
+        "image_url": bag["image_url"] or "",
+        "tag_ids": existing_tag_ids,
+    }
+    return render_template(
+        "surplus_form.html",
+        all_tags=all_tags,
+        form_data=form_data,
+        is_edit=True,
+        bag_id=bag_id,
+    )
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Register a new customer or vendor account."""
