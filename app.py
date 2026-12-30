@@ -121,6 +121,42 @@ def browse():
     )
 
 
+@app.route("/bag/<int:bag_id>")
+def bag_detail(bag_id):
+    """Render full details, pickup instructions, and reservation summary for a food bag."""
+    conn = get_db_connection()
+    row = conn.execute(
+        """
+        SELECT
+            fb.*,
+            u.full_name AS vendor_name,
+            GROUP_CONCAT(dt.name, '||') AS tag_names
+        FROM food_bags fb
+        JOIN users u ON fb.vendor_id = u.id
+        LEFT JOIN food_bag_tags fbt ON fb.id = fbt.food_bag_id
+        LEFT JOIN dietary_tags dt ON fbt.tag_id = dt.id
+        WHERE fb.id = ? AND fb.status != 'removed'
+        GROUP BY fb.id
+        """,
+        (bag_id,),
+    ).fetchone()
+    conn.close()
+
+    if row is None:
+        flash("Surplus food bag not found.", "warning")
+        return redirect(url_for("browse"))
+
+    bag = dict(row)
+    bag["tags"] = row["tag_names"].split("||") if row["tag_names"] else []
+    savings_pct = (
+        round((1 - (bag["discounted_price"] / bag["original_price"])) * 100)
+        if bag["original_price"] > 0
+        else 0
+    )
+
+    return render_template("bag_detail.html", bag=bag, savings_pct=max(0, savings_pct))
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Register a new customer or vendor account."""
