@@ -6,8 +6,12 @@
 }
 
 body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    color: #212529;
+    font-family: "Radio Canada Big", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #171d19;
+}
+
+h1, h2, h3, h4, h5, h6, .navbar-brand {
+    font-family: "Mulish", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .hero-section {

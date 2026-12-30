@@ -35,6 +35,12 @@
                         <li class="nav-item">
                             <a class="nav-link fw-semibold {% if request.endpoint == 'index' %}text-success{% endif %}" href="{{ url_for('index') }}">Home</a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold {% if request.endpoint in ('browse', 'bag_detail') %}text-success{% endif %}" href="{{ url_for('browse') }}">Browse Food</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold {% if request.endpoint in ('post_surplus', 'edit_surplus') %}text-success{% endif %}" href="{{ url_for('post_surplus') }}">Post Surplus</a>
+                        </li>
                     </ul>
 
                     <div class="d-flex align-items-center gap-2">
@@ -73,6 +79,8 @@
             <span>&copy; 2027 SurplusBite (FoodRescue). Rescuing fresh local food every day.</span>
             <div class="d-flex gap-3">
                 <a href="{{ url_for('index') }}" class="text-muted text-decoration-none">Home</a>
+                <a href="{{ url_for('browse') }}" class="text-muted text-decoration-none">Browse Food</a>
+                <a href="{{ url_for('post_surplus') }}" class="text-muted text-decoration-none">Post Surplus</a>
                 <a href="{{ url_for('login') }}" class="text-muted text-decoration-none">Login</a>
                 <a href="{{ url_for('register') }}" class="text-muted text-decoration-none">Register</a>
             </div>
