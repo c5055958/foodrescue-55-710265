@@ -157,6 +157,177 @@ def bag_detail(bag_id):
     return render_template("bag_detail.html", bag=bag, savings_pct=max(0, savings_pct))
 
 
+def _validate_surplus_form(form, is_edit=False):
+    """Validate and normalize surplus food bag form submission."""
+    title = form.get("title", "").strip()
+    shop_name = form.get("shop_name", "").strip()
+    location = form.get("location", "").strip()
+    description = form.get("description", "").strip()
+    pickup_window = form.get("pickup_window", "").strip()
+    pickup_period = form.get("pickup_period", "evening").strip()
+    pickup_instructions = (
+        form.get("pickup_instructions", "").strip()
+        or "Show your reservation code at the counter during the pickup window."
+    )
+    image_url = form.get("image_url", "").strip()
+    selected_tag_ids = []
+    for raw_id in form.getlist("tags"):
+        try:
+            selected_tag_ids.append(int(raw_id))
+        except ValueError:
+            continue
+
+    form_data = {
+        "title": title,
+        "shop_name": shop_name,
+        "location": location,
+        "description": description,
+        "original_price": form.get("original_price", "").strip(),
+        "discounted_price": form.get("discounted_price", "").strip(),
+        "quantity_available": form.get("quantity_available", "").strip(),
+        "pickup_window": pickup_window,
+        "pickup_period": pickup_period,
+        "pickup_instructions": pickup_instructions,
+        "image_url": image_url,
+        "tag_ids": selected_tag_ids,
+    }
+
+    errors = []
+    if len(title) < 3:
+        errors.append("Food bag title must be at least 3 characters.")
+    if len(shop_name) < 2:
+        errors.append("Shop name must be at least 2 characters.")
+    if len(location) < 2:
+        errors.append("Neighborhood or address must be at least 2 characters.")
+    if len(description) < 10:
+        errors.append("Description must be at least 10 characters.")
+    if len(pickup_window) < 4:
+        errors.append("Please provide a clear pickup time window.")
+    if pickup_period not in ("afternoon", "evening"):
+        errors.append("Please choose a valid pickup period.")
+    if image_url and not image_url.startswith(("http://", "https://", "/")):
+        errors.append("Image URL must start with http://, https://, or /.")
+
+    try:
+        original_price = round(float(form_data["original_price"]), 2)
+        if original_price <= 0:
+            errors.append("Original price must be greater than zero.")
+    except ValueError:
+        original_price = None
+        errors.append("Please enter a valid original price.")
+
+    try:
+        discounted_price = round(float(form_data["discounted_price"]), 2)
+        if discounted_price <= 0:
+            errors.append("Discounted price must be greater than zero.")
+    except ValueError:
+        discounted_price = None
+        errors.append("Please enter a valid discounted price.")
+
+    if original_price is not None and discounted_price is not None and discounted_price >= original_price:
+        errors.append("Discounted price must be lower than the original price.")
+
+    try:
+        quantity_available = int(form_data["quantity_available"])
+        min_qty = 0 if is_edit else 1
+        if quantity_available < min_qty:
+            errors.append(f"Quantity available must be at least {min_qty}.")
+    except ValueError:
+        quantity_available = None
+        errors.append("Quantity available must be a whole number.")
+
+    cleaned = None
+    if not errors:
+        cleaned = {
+            "title": title,
+            "shop_name": shop_name,
+            "location": location,
+            "description": description,
+            "original_price": original_price,
+            "discounted_price": discounted_price,
+            "quantity_available": quantity_available,
+            "pickup_window": pickup_window,
+            "pickup_period": pickup_period,
+            "pickup_instructions": pickup_instructions,
+            "image_url": image_url,
+            "tag_ids": selected_tag_ids,
+        }
+
+    return cleaned, form_data, errors
+
+
+@app.route("/post-surplus", methods=["GET", "POST"])
+def post_surplus():
+    """Allow logged-in vendors (or admins) to publish a new surplus food bag."""
+    if not session.get("user_id"):
+        flash("Please sign in as a Food Vendor to post surplus bags.", "warning")
+        return redirect(url_for("login"))
+
+    if session.get("user_role") not in ("vendor", "admin"):
+        flash("Only registered Food Vendors can post surplus listings.", "danger")
+        return redirect(url_for("index"))
+
+    conn = get_db_connection()
+    all_tags = conn.execute("SELECT id, name, slug FROM dietary_tags ORDER BY name ASC").fetchall()
+
+    if request.method == "POST":
+        cleaned, form_data, errors = _validate_surplus_form(request.form, is_edit=False)
+        if errors:
+            conn.close()
+            for err in errors:
+                flash(err, "danger")
+            return render_template(
+                "surplus_form.html",
+                all_tags=all_tags,
+                form_data=form_data,
+                is_edit=False,
+            )
+
+        cursor = conn.execute(
+            """
+            INSERT INTO food_bags (
+                vendor_id, title, shop_name, location, description,
+                original_price, discounted_price, quantity_available,
+                pickup_window, pickup_period, pickup_instructions, image_url, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')
+            """,
+            (
+                session["user_id"],
+                cleaned["title"],
+                cleaned["shop_name"],
+                cleaned["location"],
+                cleaned["description"],
+                cleaned["original_price"],
+                cleaned["discounted_price"],
+                cleaned["quantity_available"],
+                cleaned["pickup_window"],
+                cleaned["pickup_period"],
+                cleaned["pickup_instructions"],
+                cleaned["image_url"],
+            ),
+        )
+        bag_id = cursor.lastrowid
+        for tag_id in cleaned["tag_ids"]:
+            conn.execute(
+                "INSERT OR IGNORE INTO food_bag_tags (food_bag_id, tag_id) VALUES (?, ?)",
+                (bag_id, tag_id),
+            )
+        conn.commit()
+        conn.close()
+
+        flash("Surplus food bag published successfully!", "success")
+        return redirect(url_for("bag_detail", bag_id=bag_id))
+
+    conn.close()
+    default_form = {
+        "shop_name": session.get("user_name", ""),
+        "pickup_period": "evening",
+        "quantity_available": 3,
+        "tag_ids": [],
+    }
+    return render_template("surplus_form.html", all_tags=all_tags, form_data=default_form, is_edit=False)
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Register a new customer or vendor account."""
