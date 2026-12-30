@@ -48,3 +48,24 @@ CREATE TABLE IF NOT EXISTS food_bag_tags (
 CREATE INDEX IF NOT EXISTS idx_food_bags_vendor_id ON food_bags (vendor_id);
 CREATE INDEX IF NOT EXISTS idx_food_bags_status ON food_bags (status);
 CREATE INDEX IF NOT EXISTS idx_food_bag_tags_tag_id ON food_bag_tags (tag_id);
+
+-- Person 3: Reservations table linking users and surplus food bags
+
+CREATE TABLE IF NOT EXISTS reservations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservation_code TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL,
+    food_bag_id INTEGER NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    total_price REAL NOT NULL CHECK (total_price >= 0),
+    pickup_name TEXT NOT NULL DEFAULT '',
+    pickup_phone TEXT DEFAULT '',
+    status TEXT NOT NULL CHECK (status IN ('Reserved', 'Collected', 'Cancelled')) DEFAULT 'Reserved',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (food_bag_id) REFERENCES food_bags (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_reservations_user_id ON reservations (user_id);
+CREATE INDEX IF NOT EXISTS idx_reservations_food_bag_id ON reservations (food_bag_id);
+CREATE INDEX IF NOT EXISTS idx_reservations_status ON reservations (status);
