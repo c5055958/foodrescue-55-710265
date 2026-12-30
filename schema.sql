@@ -9,3 +9,42 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL CHECK (role IN ('customer', 'vendor', 'admin')) DEFAULT 'customer',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Person 2: Surplus food bags, dietary tags, and many-to-many junction table
+
+CREATE TABLE IF NOT EXISTS food_bags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    vendor_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    shop_name TEXT NOT NULL,
+    location TEXT NOT NULL DEFAULT 'Downtown',
+    description TEXT NOT NULL,
+    original_price REAL NOT NULL CHECK (original_price > 0),
+    discounted_price REAL NOT NULL CHECK (discounted_price > 0),
+    quantity_available INTEGER NOT NULL CHECK (quantity_available >= 0),
+    pickup_window TEXT NOT NULL,
+    pickup_period TEXT NOT NULL CHECK (pickup_period IN ('afternoon', 'evening')) DEFAULT 'evening',
+    pickup_instructions TEXT NOT NULL DEFAULT 'Show your reservation code at the counter during the pickup window.',
+    image_url TEXT DEFAULT '',
+    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'removed')) DEFAULT 'approved',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (vendor_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS dietary_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    slug TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS food_bag_tags (
+    food_bag_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    PRIMARY KEY (food_bag_id, tag_id),
+    FOREIGN KEY (food_bag_id) REFERENCES food_bags (id) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES dietary_tags (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_food_bags_vendor_id ON food_bags (vendor_id);
+CREATE INDEX IF NOT EXISTS idx_food_bags_status ON food_bags (status);
+CREATE INDEX IF NOT EXISTS idx_food_bag_tags_tag_id ON food_bag_tags (tag_id);
