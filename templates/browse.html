@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% block title %}Browse &amp; Filter — SurplusBite{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 fw-bold text-dark mb-1">Browse Surplus Food Bags</h1>
+            <p class="text-muted mb-0">
+                Showing <strong>{{ bags|length }}</strong> available bag{{ '' if bags|length == 1 else 's' }}
+                {% if filters.location %}near <strong>{{ filters.location }}</strong>{% else %}across local partner shops{% endif %}
+            </p>
+        </div>
+
+        <form method="GET" action="{{ url_for('browse') }}" class="d-flex align-items-center gap-2">
+            {% if filters.q %}<input type="hidden" name="q" value="{{ filters.q }}">{% endif %}
+            {% if filters.location %}<input type="hidden" name="location" value="{{ filters.location }}">{% endif %}
+            {% for tag_slug in filters.tags %}<input type="hidden" name="tags" value="{{ tag_slug }}">{% endfor %}
+            {% if filters.has_max_price %}<input type="hidden" name="max_price" value="{{ filters.max_price }}">{% endif %}
+            {% if filters.pickup != 'all' %}<input type="hidden" name="pickup" value="{{ filters.pickup }}">{% endif %}
+
+            <label for="sort-select" class="form-label small fw-semibold text-muted mb-0 text-nowrap">Sort by:</label>
+            <select id="sort-select" name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="soonest" {% if filters.sort == 'soonest' %}selected{% endif %}>Pickup Soonest</option>
+                <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+                <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest Listings</option>
+            </select>
+        </form>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <!-- Left Filter Sidebar -->
+        <aside class="col-lg-3" aria-label="Filter surplus food bags">
+            <form method="GET" action="{{ url_for('browse') }}" class="card border shadow-sm">
+                <div class="card-body p-4 d-flex flex-column gap-4">
+                    <div class="d-flex justify-content-between align-items-center border-bottom pb-2">
+                        <h2 class="h5 fw-bold mb-0">Filters</h2>
+                        <a href="{{ url_for('browse') }}" class="small fw-semibold text-success text-decoration-none">Reset all</a>
+                    </div>
+
+                    <!-- Keyword Search -->
+                    <div>
+                        <label for="filter-q" class="form-label small fw-semibold">Keyword Search</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted">
+                                <span class="material-symbols-outlined fs-6" aria-hidden="true">search</span>
+                            </span>
+                            <input type="search" id="filter-q" name="q" value="{{ filters.q }}"
+                                   class="form-control" placeholder="Bakery, sushi, croissant...">
+                        </div>
+                    </div>
+
+                    <!-- Location Filter -->
+                    <div>
+                        <label for="filter-location" class="form-label small fw-semibold">Neighborhood / Area</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted">
+                                <span class="material-symbols-outlined fs-6" aria-hidden="true">location_on</span>
+                            </span>
+                            <input type="text" id="filter-location" name="location" value="{{ filters.location }}"
+                                   class="form-control" placeholder="Downtown, West End...">
+                        </div>
+                    </div>
+
+                    <!-- Dietary Tags -->
+                    <fieldset>
+                        <legend class="form-label small fw-semibold mb-2">Dietary Tags</legend>
+                        <div class="d-flex flex-column gap-2">
+                            {% for tag in all_tags %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tags"
+                                       value="{{ tag.slug }}" id="tag-{{ tag.slug }}"
+                                       {% if tag.slug in filters.tags %}checked{% endif %}>
+                                <label class="form-check-label small" for="tag-{{ tag.slug }}">
+                                    {{ tag.name }}
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+
+                    <!-- Max Price -->
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="max-price" class="form-label small fw-semibold mb-0">Max Price</label>
+                            <span id="max-price-display" class="small fw-bold text-success">
+                                ${{ "%.2f"|format(filters.max_price) }}
+                            </span>
+                        </div>
+                        <input type="range" class="form-range" id="max-price" name="max_price"
+                               min="3" max="25" step="0.5"
+                               value="{{ filters.max_price }}">
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 0.78rem;">
+                            <span>$3</span>
+                            <span>$25</span>
+                        </div>
+                    </div>
+
+                    <!-- Pickup Window -->
+                    <fieldset>
+                        <legend class="form-label small fw-semibold mb-2">Pickup Window</legend>
+                        <div class="d-flex flex-column gap-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="pickup" id="pickup-all"
+                                       value="all" {% if filters.pickup == 'all' %}checked{% endif %}>
+                                <label class="form-check-label small" for="pickup-all">Anytime Today</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="pickup" id="pickup-afternoon"
+                                       value="afternoon" {% if filters.pickup == 'afternoon' %}checked{% endif %}>
+                                <label class="form-check-label small" for="pickup-afternoon">Afternoon (2 PM – 5 PM)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="pickup" id="pickup-evening"
+                                       value="evening" {% if filters.pickup == 'evening' %}checked{% endif %}>
+                                <label class="form-check-label small" for="pickup-evening">Evening (5 PM – 9 PM)</label>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <input type="hidden" name="sort" value="{{ filters.sort }}">
+                    <button type="submit" class="btn btn-success fw-semibold w-100">Apply Filters</button>
+                </div>
+            </form>
+        </aside>
+
+        <!-- Right 9-Col Food Bag Grid -->
+        <section class="col-lg-9" aria-label="Available surplus food bags">
+            {% if bags %}
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+                {% for bag in bags %}
+                <div class="col">
+                    <article class="card h-100 border shadow-sm feature-card">
+                        <div class="position-relative">
+                            {% if bag.image_url %}
+                            <img src="{{ bag.image_url }}" class="card-img-top" alt="{{ bag.title }} from {{ bag.shop_name }}"
+                                 style="height: 190px; object-fit: cover;">
+                            {% else %}
+                            <div class="bg-success-subtle d-flex align-items-center justify-content-center text-success" style="height: 190px;">
+                                <span class="material-symbols-outlined" style="font-size: 3rem;" aria-hidden="true">lunch_dining</span>
+                            </div>
+                            {% endif %}
+                            <span class="badge bg-white text-dark border shadow-sm position-absolute top-0 start-0 m-2">
+                                {{ bag.quantity_available }} left
+                            </span>
+                        </div>
+
+                        <div class="card-body d-flex flex-column gap-2">
+                            <div>
+                                <small class="text-success fw-semibold d-block">{{ bag.shop_name }}</small>
+                                <small class="text-muted">{{ bag.location }}</small>
+                            </div>
+                            <h3 class="h6 card-title fw-bold mb-0">{{ bag.title }}</h3>
+
+                            {% if bag.tags %}
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for tag in bag.tags %}
+                                <span class="badge bg-success-subtle text-success-emphasis">{{ tag }}</span>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+
+                            <p class="small text-muted mb-0 mt-auto d-flex align-items-center gap-1">
+                                <span class="material-symbols-outlined fs-6" aria-hidden="true">schedule</span>
+                                <span>{{ bag.pickup_window }}</span>
+                            </p>
+                        </div>
+
+                        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="h5 fw-bold text-success mb-0">${{ "%.2f"|format(bag.discounted_price) }}</span>
+                                <small class="text-muted text-decoration-line-through ms-1">${{ "%.2f"|format(bag.original_price) }}</small>
+                            </div>
+                            <a href="/bag/{{ bag.id }}" class="btn btn-success btn-sm fw-semibold">Reserve</a>
+                        </div>
+                    </article>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="card border shadow-sm p-5 text-center">
+                <span class="material-symbols-outlined text-muted mb-2" style="font-size: 2.5rem;" aria-hidden="true">search_off</span>
+                <h2 class="h5 fw-bold">No matching surplus bags found</h2>
+                <p class="text-muted mb-3">Try adjusting your search keywords, price cap, or dietary filters.</p>
+                <div>
+                    <a href="{{ url_for('browse') }}" class="btn btn-outline-success fw-semibold">Clear Filters</a>
+                </div>
+            </div>
+            {% endif %}
+        </section>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var priceInput = document.getElementById("max-price");
+        var priceDisplay = document.getElementById("max-price-display");
+        if (priceInput && priceDisplay) {
+            priceInput.addEventListener("input", function () {
+                priceDisplay.textContent = "$" + parseFloat(priceInput.value).toFixed(2);
+            });
+        }
+    })();
+</script>
+{% endblock %}
