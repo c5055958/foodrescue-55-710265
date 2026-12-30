@@ -13,8 +13,31 @@ init_db()
 
 @app.route("/")
 def index():
-    """Render the FoodRescue landing page."""
-    return render_template("index.html")
+    """Render the FoodRescue landing page with featured surplus food bags."""
+    conn = get_db_connection()
+    rows = conn.execute(
+        """
+        SELECT
+            fb.*,
+            GROUP_CONCAT(dt.name, '||') AS tag_names
+        FROM food_bags fb
+        LEFT JOIN food_bag_tags fbt ON fb.id = fbt.food_bag_id
+        LEFT JOIN dietary_tags dt ON fbt.tag_id = dt.id
+        WHERE fb.status = 'approved' AND fb.quantity_available > 0
+        GROUP BY fb.id
+        ORDER BY fb.id ASC
+        LIMIT 3
+        """
+    ).fetchall()
+    conn.close()
+
+    featured_bags = []
+    for row in rows:
+        bag = dict(row)
+        bag["tags"] = row["tag_names"].split("||") if row["tag_names"] else []
+        featured_bags.append(bag)
+
+    return render_template("index.html", featured_bags=featured_bags)
 
 
 @app.route("/browse")

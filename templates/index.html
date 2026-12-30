@@ -18,7 +18,7 @@
                 </p>
 
                 <!-- Search Bar -->
-                <form action="{{ url_for('index') }}" method="GET" class="bg-light border rounded-3 p-2 shadow-sm mb-4">
+                <form action="{{ url_for('browse') }}" method="GET" class="bg-light border rounded-3 p-2 shadow-sm mb-4">
                     <div class="row g-2 align-items-center">
                         <div class="col-sm-5">
                             <input type="text" class="form-control" name="location" aria-label="Location or neighborhood" placeholder="City, zip code, or neighborhood">
@@ -30,6 +30,7 @@
                                 <option value="halal">Halal</option>
                                 <option value="gluten-free">Gluten-Free</option>
                                 <option value="vegetarian">Vegetarian</option>
+                                <option value="dairy-free">Dairy-Free</option>
                             </select>
                         </div>
                         <div class="col-sm-3 d-grid">
@@ -74,72 +75,45 @@
                 <h2 class="h3 fw-bold text-dark mb-1">Featured Surplus Bags Near You</h2>
                 <p class="text-muted mb-0">Freshly packed today for evening pickup. Reserve before they sell out.</p>
             </div>
-            {% if not session.get('user_id') %}
-                <a href="{{ url_for('register') }}" class="text-success fw-semibold text-decoration-none">Register to reserve &rarr;</a>
-            {% endif %}
+            <a href="{{ url_for('browse') }}" class="text-success fw-semibold text-decoration-none">Browse all bags &rarr;</a>
         </div>
 
         <div class="row g-4">
+            {% for bag in featured_bags %}
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100 border shadow-sm feature-card">
-                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDRw8ry988tDBe1MUF5V4RIuRI64i4TEllUF3n2HVL99_j-o9E2Dnur9VIV-uWsq0ykNQuRdvZfV3T-bfwL9CM0jjaBYvnP32Aa8WjmrsIAW13N0S4ILk60x8ZWjVTZBIxNrjVloDSGbkCxJzPXXQqNHeAU184nkXesgoxSleWJJAvZrpnkK52yqLZNI1Y72iWYCpa_D6ANxra_GRybkcJCjrwA22NfkfuuTbsO63AJrXuIDDDSJv1CT1pdyXs"
-                         class="card-img-top" alt="Assorted croissants and sourdough bread from Hearthstone Bakery" style="height: 200px; object-fit: cover;">
+                    <div class="position-relative">
+                        {% if bag.image_url %}
+                        <img src="{{ bag.image_url }}" class="card-img-top" alt="{{ bag.title }} from {{ bag.shop_name }}" style="height: 200px; object-fit: cover;">
+                        {% else %}
+                        <div class="bg-success-subtle d-flex align-items-center justify-content-center text-success" style="height: 200px;">
+                            <span class="material-symbols-outlined" style="font-size: 3rem;" aria-hidden="true">lunch_dining</span>
+                        </div>
+                        {% endif %}
+                        <span class="badge bg-white text-dark border shadow-sm position-absolute top-0 start-0 m-2">
+                            {{ bag.quantity_available }} left
+                        </span>
+                    </div>
                     <div class="card-body">
-                        <small class="text-success fw-semibold">Hearthstone Bakery &middot; 0.3 mi</small>
-                        <h3 class="h5 card-title fw-bold mt-1">Artisan Pastry Surprise Bag</h3>
-                        <span class="badge bg-success-subtle text-success-emphasis mb-2">Vegetarian</span>
-                        <p class="small text-muted mb-0">Pickup today: 5:30 PM &ndash; 7:00 PM</p>
+                        <small class="text-success fw-semibold">{{ bag.shop_name }} &middot; {{ bag.location }}</small>
+                        <h3 class="h5 card-title fw-bold mt-1">{{ bag.title }}</h3>
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for tag in bag.tags %}
+                            <span class="badge bg-success-subtle text-success-emphasis">{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                        <p class="small text-muted mb-0">{{ bag.pickup_window }}</p>
                     </div>
                     <div class="card-footer bg-white d-flex justify-content-between align-items-center">
                         <div>
-                            <span class="h5 fw-bold text-success mb-0">$5.99</span>
-                            <small class="text-muted text-decoration-line-through ms-1">$18.00</small>
+                            <span class="h5 fw-bold text-success mb-0">${{ "%.2f"|format(bag.discounted_price) }}</span>
+                            <small class="text-muted text-decoration-line-through ms-1">${{ "%.2f"|format(bag.original_price) }}</small>
                         </div>
-                        <a href="{{ url_for('login') }}" class="btn btn-success btn-sm fw-semibold">Reserve</a>
+                        <a href="{{ url_for('bag_detail', bag_id=bag.id) }}" class="btn btn-success btn-sm fw-semibold">Reserve</a>
                     </div>
                 </div>
             </div>
-
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border shadow-sm feature-card">
-                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDlNYCJwUKJ31jF28AZZ7aluBMfFsbA6hJhly7Uq8iDK8MQlwDRSblYYZgjGGW8fKb5sWN2qFPkkgqUSsj8lNglyI_c2cUVPtzt-rov36T7AdV7nDBicWvGTRSfpsGhMivp-ZhsQE6pZ8-jwDw_B1U5kbxM4zKZmQBM1PSAVzxbHqUCa8MjZmQKs2MYcxzsI8Y__kjbCjEZL3Df2WKuzjKDM_fO99fQ3pMCIs449RatO4wFkkLXJXuw"
-                         class="card-img-top" alt="Plant-based grain bowls from Green Leaf Bistro" style="height: 200px; object-fit: cover;">
-                    <div class="card-body">
-                        <small class="text-success fw-semibold">Green Leaf Bistro &middot; 0.6 mi</small>
-                        <h3 class="h5 card-title fw-bold mt-1">Harvest Vegan Grain Bowl Box</h3>
-                        <span class="badge bg-success-subtle text-success-emphasis mb-2">Vegan</span>
-                        <span class="badge bg-success-subtle text-success-emphasis mb-2">Gluten-Free</span>
-                        <p class="small text-muted mb-0">Pickup today: 6:00 PM &ndash; 7:30 PM</p>
-                    </div>
-                    <div class="card-footer bg-white d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="h5 fw-bold text-success mb-0">$6.50</span>
-                            <small class="text-muted text-decoration-line-through ms-1">$19.50</small>
-                        </div>
-                        <a href="{{ url_for('login') }}" class="btn btn-success btn-sm fw-semibold">Reserve</a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border shadow-sm feature-card">
-                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHNdoFkxkPu7qQrykgLMsG_ODKQMuqM0M_mptPZ41aNru6D-VxuYchn4morHCArzgYHLgkgKwfP5x6oAK2H0CN3RLwFu1Rh-d58V0nyg1jM2lLDx4iLpH8yesUrlQrAsI3ONjJeViW4MXmBr7x3ETZorp44UjKJx2eAC2bMzAYxSoRU_ttv0i39gvGKtxQ18DD4dhLq1wYxctS9TLVOt98UsvEXEqFg43S0AffwCdxYN6f4PiA20z_RA"
-                         class="card-img-top" alt="Mediterranean grilled chicken wrap and saffron rice from Saffron &amp; Cedar" style="height: 200px; object-fit: cover;">
-                    <div class="card-body">
-                        <small class="text-success fw-semibold">Saffron &amp; Cedar Grill &middot; 0.9 mi</small>
-                        <h3 class="h5 card-title fw-bold mt-1">Mediterranean Grill Dinner Bag</h3>
-                        <span class="badge bg-success-subtle text-success-emphasis mb-2">Halal</span>
-                        <p class="small text-muted mb-0">Pickup today: 7:30 PM &ndash; 8:45 PM</p>
-                    </div>
-                    <div class="card-footer bg-white d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="h5 fw-bold text-success mb-0">$7.99</span>
-                            <small class="text-muted text-decoration-line-through ms-1">$24.00</small>
-                        </div>
-                        <a href="{{ url_for('login') }}" class="btn btn-success btn-sm fw-semibold">Reserve</a>
-                    </div>
-                </div>
-            </div>
+            {% endfor %}
         </div>
     </div>
 </section>

@@ -4,11 +4,16 @@
 
 {% block content %}
 <div class="container py-4 py-lg-5">
-    <nav aria-label="Breadcrumb" class="mb-4">
+    <nav aria-label="Breadcrumb" class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <a href="{{ url_for('browse') }}" class="d-inline-flex align-items-center gap-1 text-success fw-semibold text-decoration-none">
             <span class="material-symbols-outlined fs-5" aria-hidden="true">arrow_back</span>
             <span>Back to Browse Food</span>
         </a>
+        {% if session.get('user_id') == bag.vendor_id or session.get('user_role') == 'admin' %}
+        <a href="{{ url_for('edit_surplus', bag_id=bag.id) }}" class="btn btn-outline-success btn-sm fw-semibold">
+            Edit Listing
+        </a>
+        {% endif %}
     </nav>
 
     <div class="row g-4 align-items-start">
