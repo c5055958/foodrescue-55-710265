@@ -98,12 +98,12 @@
                             <td class="px-4 py-3 text-end">
                                 <div class="d-inline-flex gap-2">
                                     {% if item.status != 'approved' %}
-                                    <form method="POST" action="/admin/listing/{{ item.id }}/approve">
+                                    <form method="POST" action="{{ url_for('admin_approve_listing', bag_id=item.id) }}">
                                         <button type="submit" class="btn btn-success btn-sm fw-semibold">Approve</button>
                                     </form>
                                     {% endif %}
                                     {% if item.status != 'removed' %}
-                                    <form method="POST" action="/admin/listing/{{ item.id }}/remove" onsubmit="return confirm('Remove this listing from the marketplace?');">
+                                    <form method="POST" action="{{ url_for('admin_remove_listing', bag_id=item.id) }}" onsubmit="return confirm('Remove this listing from the marketplace?');">
                                         <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">Remove</button>
                                     </form>
                                     {% endif %}

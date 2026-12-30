@@ -41,6 +41,16 @@
                         <li class="nav-item">
                             <a class="nav-link fw-semibold {% if request.endpoint in ('post_surplus', 'edit_surplus') %}text-success{% endif %}" href="{{ url_for('post_surplus') }}">Post Surplus</a>
                         </li>
+                        {% if session.get('user_id') %}
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold {% if request.endpoint == 'dashboard' %}text-success{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
+                        </li>
+                        {% endif %}
+                        {% if session.get('user_role') == 'admin' %}
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold {% if request.endpoint == 'admin_panel' %}text-success{% endif %}" href="{{ url_for('admin_panel') }}">Admin</a>
+                        </li>
+                        {% endif %}
                     </ul>
 
                     <div class="d-flex align-items-center gap-2">
@@ -81,8 +91,12 @@
                 <a href="{{ url_for('index') }}" class="text-muted text-decoration-none">Home</a>
                 <a href="{{ url_for('browse') }}" class="text-muted text-decoration-none">Browse Food</a>
                 <a href="{{ url_for('post_surplus') }}" class="text-muted text-decoration-none">Post Surplus</a>
-                <a href="{{ url_for('login') }}" class="text-muted text-decoration-none">Login</a>
-                <a href="{{ url_for('register') }}" class="text-muted text-decoration-none">Register</a>
+                {% if session.get('user_id') %}
+                    <a href="{{ url_for('dashboard') }}" class="text-muted text-decoration-none">Dashboard</a>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="text-muted text-decoration-none">Login</a>
+                    <a href="{{ url_for('register') }}" class="text-muted text-decoration-none">Register</a>
+                {% endif %}
             </div>
         </div>
     </footer>
