@@ -541,6 +541,114 @@ def reserve_bag(bag_id):
     return redirect(url_for("dashboard"))
 
 
+@app.route("/dashboard")
+def dashboard():
+    """Render the User & Vendor Dashboard with reservations and surplus listings tabs."""
+    if not session.get("user_id"):
+        flash("Please sign in to access your dashboard.", "warning")
+        return redirect(url_for("login"))
+
+    user_id = session["user_id"]
+    user_role = session.get("user_role", "customer")
+    is_vendor_or_admin = user_role in ("vendor", "admin")
+
+    conn = get_db_connection()
+    my_reservations = conn.execute(
+        """
+        SELECT
+            r.*,
+            fb.title AS bag_title,
+            fb.shop_name,
+            fb.pickup_window,
+            fb.location
+        FROM reservations r
+        JOIN food_bags fb ON r.food_bag_id = fb.id
+        WHERE r.user_id = ?
+        ORDER BY r.created_at DESC, r.id DESC
+        """,
+        (user_id,),
+    ).fetchall()
+
+    my_listings = []
+    incoming_reservations = []
+    if is_vendor_or_admin:
+        if user_role == "admin":
+            my_listings = conn.execute(
+                """
+                SELECT
+                    fb.*,
+                    COUNT(r.id) AS reservation_count
+                FROM food_bags fb
+                LEFT JOIN reservations r ON fb.id = r.food_bag_id
+                WHERE fb.status != 'removed'
+                GROUP BY fb.id
+                ORDER BY fb.created_at DESC, fb.id DESC
+                """
+            ).fetchall()
+            incoming_reservations = conn.execute(
+                """
+                SELECT
+                    r.*,
+                    fb.title AS bag_title,
+                    fb.shop_name,
+                    fb.pickup_window,
+                    u.full_name AS customer_name,
+                    u.email AS customer_email
+                FROM reservations r
+                JOIN food_bags fb ON r.food_bag_id = fb.id
+                JOIN users u ON r.user_id = u.id
+                ORDER BY r.created_at DESC, r.id DESC
+                """
+            ).fetchall()
+        else:
+            my_listings = conn.execute(
+                """
+                SELECT
+                    fb.*,
+                    COUNT(r.id) AS reservation_count
+                FROM food_bags fb
+                LEFT JOIN reservations r ON fb.id = r.food_bag_id
+                WHERE fb.vendor_id = ? AND fb.status != 'removed'
+                GROUP BY fb.id
+                ORDER BY fb.created_at DESC, fb.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+            incoming_reservations = conn.execute(
+                """
+                SELECT
+                    r.*,
+                    fb.title AS bag_title,
+                    fb.shop_name,
+                    fb.pickup_window,
+                    u.full_name AS customer_name,
+                    u.email AS customer_email
+                FROM reservations r
+                JOIN food_bags fb ON r.food_bag_id = fb.id
+                JOIN users u ON r.user_id = u.id
+                WHERE fb.vendor_id = ?
+                ORDER BY r.created_at DESC, r.id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+
+    conn.close()
+
+    requested_tab = request.args.get("tab", "").strip()
+    active_tab = requested_tab if requested_tab in ("reservations", "listings") else "reservations"
+    if not is_vendor_or_admin:
+        active_tab = "reservations"
+
+    return render_template(
+        "dashboard.html",
+        my_reservations=my_reservations,
+        my_listings=my_listings,
+        incoming_reservations=incoming_reservations,
+        is_vendor_or_admin=is_vendor_or_admin,
+        active_tab=active_tab,
+    )
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Register a new customer or vendor account."""
