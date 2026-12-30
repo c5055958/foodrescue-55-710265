@@ -649,6 +649,96 @@ def dashboard():
     )
 
 
+@app.route("/reservation/<int:reservation_id>/status", methods=["POST"])
+def update_reservation_status(reservation_id):
+    """Allow the owning vendor or admin to update a reservation's status."""
+    if not session.get("user_id"):
+        flash("Please sign in to manage reservations.", "warning")
+        return redirect(url_for("login"))
+
+    new_status = request.form.get("status", "").strip()
+    if new_status not in ("Reserved", "Collected", "Cancelled"):
+        flash("Invalid reservation status selected.", "danger")
+        return redirect(url_for("dashboard", tab="listings"))
+
+    conn = get_db_connection()
+    row = conn.execute(
+        """
+        SELECT r.*, fb.vendor_id
+        FROM reservations r
+        JOIN food_bags fb ON r.food_bag_id = fb.id
+        WHERE r.id = ?
+        """,
+        (reservation_id,),
+    ).fetchone()
+
+    if row is None:
+        conn.close()
+        flash("Reservation not found.", "warning")
+        return redirect(url_for("dashboard", tab="listings"))
+
+    if session.get("user_role") != "admin" and row["vendor_id"] != session["user_id"]:
+        conn.close()
+        flash("You do not have permission to update this reservation.", "danger")
+        return redirect(url_for("dashboard"))
+
+    old_status = row["status"]
+    if old_status != new_status:
+        if old_status != "Cancelled" and new_status == "Cancelled":
+            conn.execute(
+                "UPDATE food_bags SET quantity_available = quantity_available + ? WHERE id = ?",
+                (row["quantity"], row["food_bag_id"]),
+            )
+        elif old_status == "Cancelled" and new_status in ("Reserved", "Collected"):
+            dec = conn.execute(
+                "UPDATE food_bags SET quantity_available = quantity_available - ? WHERE id = ? AND quantity_available >= ?",
+                (row["quantity"], row["food_bag_id"], row["quantity"]),
+            )
+            if dec.rowcount != 1:
+                conn.rollback()
+                conn.close()
+                flash("Not enough stock remaining to reopen this cancelled reservation.", "danger")
+                return redirect(url_for("dashboard", tab="listings"))
+
+        conn.execute(
+            "UPDATE reservations SET status = ? WHERE id = ?",
+            (new_status, reservation_id),
+        )
+        conn.commit()
+        flash(f"Reservation #{row['reservation_code']} updated to {new_status}.", "success")
+
+    conn.close()
+    return redirect(url_for("dashboard", tab="listings"))
+
+
+@app.route("/delete-surplus/<int:bag_id>", methods=["POST"])
+def delete_surplus(bag_id):
+    """Soft-delete a vendor's surplus listing so reservation history remains intact."""
+    if not session.get("user_id"):
+        flash("Please sign in to manage surplus listings.", "warning")
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+    bag = conn.execute("SELECT id, title, vendor_id FROM food_bags WHERE id = ?", (bag_id,)).fetchone()
+
+    if bag is None:
+        conn.close()
+        flash("Surplus listing not found.", "warning")
+        return redirect(url_for("dashboard", tab="listings"))
+
+    if session.get("user_role") != "admin" and bag["vendor_id"] != session["user_id"]:
+        conn.close()
+        flash("You do not have permission to delete this listing.", "danger")
+        return redirect(url_for("dashboard"))
+
+    conn.execute("UPDATE food_bags SET status = 'removed' WHERE id = ?", (bag_id,))
+    conn.commit()
+    conn.close()
+
+    flash(f"Listing '{bag['title']}' has been removed.", "info")
+    return redirect(url_for("dashboard", tab="listings"))
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Register a new customer or vendor account."""
