@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel — SurplusBite{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5 d-flex flex-column gap-4">
+    <div>
+        <h1 class="h2 fw-bold text-dark mb-1">Admin Moderation &amp; Overview</h1>
+        <p class="text-muted mb-0">Monitor marketplace activity and review vendor surplus listings.</p>
+    </div>
+
+    <!-- Marketplace Metrics (3-Column Grid) -->
+    <section class="row g-4" aria-label="Marketplace Metrics">
+        <div class="col-md-4">
+            <article class="card h-100 border shadow-sm">
+                <div class="card-body p-4 d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="small fw-semibold text-muted mb-0">Total Users</h2>
+                        <span class="material-symbols-outlined text-success" aria-hidden="true">group</span>
+                    </div>
+                    <p class="h2 fw-bold text-dark mb-0">{{ stats.total_users }}</p>
+                    <p class="small text-success mb-0">{{ stats.total_vendors }} registered vendor{{ '' if stats.total_vendors == 1 else 's' }}</p>
+                </div>
+            </article>
+        </div>
+
+        <div class="col-md-4">
+            <article class="card h-100 border shadow-sm">
+                <div class="card-body p-4 d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="small fw-semibold text-muted mb-0">Active Listings</h2>
+                        <span class="material-symbols-outlined text-success" aria-hidden="true">shopping_bag</span>
+                    </div>
+                    <p class="h2 fw-bold text-dark mb-0">{{ stats.active_listings }}</p>
+                    <p class="small text-muted mb-0">{{ stats.pending_listings }} pending review</p>
+                </div>
+            </article>
+        </div>
+
+        <div class="col-md-4">
+            <article class="card h-100 border shadow-sm">
+                <div class="card-body p-4 d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="small fw-semibold text-muted mb-0">Total Reservations</h2>
+                        <span class="material-symbols-outlined text-success" aria-hidden="true">event_available</span>
+                    </div>
+                    <p class="h2 fw-bold text-dark mb-0">{{ stats.total_reservations }}</p>
+                    <p class="small text-success mb-0">{{ stats.completion_rate }}% pickup completion rate</p>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <!-- Listing Moderation Queue -->
+    <section class="d-flex flex-column gap-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h4 fw-bold text-dark mb-0">Listing Moderation Queue</h2>
+            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-2">
+                {{ stats.pending_listings }} pending review
+            </span>
+        </div>
+
+        <div class="card border shadow-sm overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Listing Title</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Vendor Shop</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Price</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Status</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Submitted</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold text-end">Moderation Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in listings %}
+                        <tr>
+                            <td class="px-4 py-3">
+                                <div class="fw-semibold">{{ item.title }}</div>
+                                <div class="small text-muted">{{ item.quantity_available }} left</div>
+                            </td>
+                            <td class="px-4 py-3 text-muted">
+                                <div>{{ item.shop_name }}</div>
+                                <small>{{ item.vendor_name }}</small>
+                            </td>
+                            <td class="px-4 py-3 fw-semibold">${{ "%.2f"|format(item.discounted_price) }}</td>
+                            <td class="px-4 py-3">
+                                {% if item.status == 'approved' %}
+                                    <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-1">Approved</span>
+                                {% elif item.status == 'pending' %}
+                                    <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
+                                {% else %}
+                                    <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-3 py-1">Removed</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 small text-muted">{{ item.created_at }}</td>
+                            <td class="px-4 py-3 text-end">
+                                <div class="d-inline-flex gap-2">
+                                    {% if item.status != 'approved' %}
+                                    <form method="POST" action="/admin/listing/{{ item.id }}/approve">
+                                        <button type="submit" class="btn btn-success btn-sm fw-semibold">Approve</button>
+                                    </form>
+                                    {% endif %}
+                                    {% if item.status != 'removed' %}
+                                    <form method="POST" action="/admin/listing/{{ item.id }}/remove" onsubmit="return confirm('Remove this listing from the marketplace?');">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">Remove</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="px-4 py-4 text-center text-muted">No listings found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Registered Users Overview -->
+    <section class="d-flex flex-column gap-3">
+        <h2 class="h4 fw-bold text-dark mb-0">Registered Accounts</h2>
+        <div class="card border shadow-sm overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Name</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Email</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Role</th>
+                            <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Joined</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users_list %}
+                        <tr>
+                            <td class="px-4 py-3 fw-semibold">{{ u.full_name }}</td>
+                            <td class="px-4 py-3 text-muted">{{ u.email }}</td>
+                            <td class="px-4 py-3">
+                                {% if u.role == 'admin' %}
+                                    <span class="badge rounded-pill bg-dark text-white px-3 py-1">Admin</span>
+                                {% elif u.role == 'vendor' %}
+                                    <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis px-3 py-1">Vendor</span>
+                                {% else %}
+                                    <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis px-3 py-1">Customer</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 small text-muted">{{ u.created_at }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
