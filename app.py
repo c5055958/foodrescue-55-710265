@@ -1,4 +1,5 @@
 import os
+import random
 import sqlite3
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -454,6 +455,90 @@ def edit_surplus(bag_id):
         is_edit=True,
         bag_id=bag_id,
     )
+
+
+def _generate_reservation_code(conn):
+    """Return a unique short reservation code such as SB-4821."""
+    for _ in range(25):
+        code = f"SB-{random.randint(1000, 9999)}"
+        exists = conn.execute(
+            "SELECT 1 FROM reservations WHERE reservation_code = ?", (code,)
+        ).fetchone()
+        if not exists:
+            return code
+    return f"SB-{random.randint(10000, 99999)}"
+
+
+@app.route("/reserve/<int:bag_id>", methods=["POST"])
+def reserve_bag(bag_id):
+    """Validate available stock, create a reservation, and decrement bag quantity."""
+    if not session.get("user_id"):
+        flash("Please sign in to reserve a surplus food bag.", "warning")
+        return redirect(url_for("login"))
+
+    raw_qty = request.form.get("quantity", "1").strip()
+    pickup_name = request.form.get("pickup_name", "").strip() or session.get("user_name", "")
+    pickup_phone = request.form.get("pickup_phone", "").strip()
+
+    try:
+        quantity = int(raw_qty)
+    except ValueError:
+        flash("Please select a valid reservation quantity.", "danger")
+        return redirect(url_for("bag_detail", bag_id=bag_id))
+
+    if quantity < 1:
+        flash("Reservation quantity must be at least 1.", "danger")
+        return redirect(url_for("bag_detail", bag_id=bag_id))
+
+    if len(pickup_name) < 2:
+        flash("Please enter a valid name for pickup.", "danger")
+        return redirect(url_for("bag_detail", bag_id=bag_id))
+
+    conn = get_db_connection()
+    bag = conn.execute(
+        "SELECT id, title, discounted_price, quantity_available, status FROM food_bags WHERE id = ?",
+        (bag_id,),
+    ).fetchone()
+
+    if bag is None or bag["status"] != "approved":
+        conn.close()
+        flash("This surplus food bag is no longer available.", "warning")
+        return redirect(url_for("browse"))
+
+    # Atomic stock check and decrement to prevent overselling
+    updated = conn.execute(
+        """
+        UPDATE food_bags
+        SET quantity_available = quantity_available - ?
+        WHERE id = ? AND status = 'approved' AND quantity_available >= ?
+        """,
+        (quantity, bag_id, quantity),
+    )
+    if updated.rowcount != 1:
+        conn.rollback()
+        conn.close()
+        flash(
+            f"Sorry, only {bag['quantity_available']} bag(s) remaining. Please adjust your quantity.",
+            "danger",
+        )
+        return redirect(url_for("bag_detail", bag_id=bag_id))
+
+    total_price = round(bag["discounted_price"] * quantity, 2)
+    code = _generate_reservation_code(conn)
+    conn.execute(
+        """
+        INSERT INTO reservations (
+            reservation_code, user_id, food_bag_id, quantity,
+            total_price, pickup_name, pickup_phone, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Reserved')
+        """,
+        (code, session["user_id"], bag_id, quantity, total_price, pickup_name, pickup_phone),
+    )
+    conn.commit()
+    conn.close()
+
+    flash(f"Reservation confirmed! Your pickup code is #{code} for {bag['title']}.", "success")
+    return redirect(url_for("dashboard"))
 
 
 @app.route("/register", methods=["GET", "POST"])

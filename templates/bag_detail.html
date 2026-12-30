@@ -93,43 +93,60 @@
                     </div>
 
                     {% if bag.quantity_available > 0 %}
-                    <div class="d-flex justify-content-between align-items-center">
+                    <form method="POST" action="{{ url_for('reserve_bag', bag_id=bag.id) }}" class="d-flex flex-column gap-3">
+                        <input type="hidden" id="qty-input" name="quantity" value="1">
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="fw-semibold d-block">Quantity</span>
+                                <small class="text-muted">Max {{ bag.quantity_available }} bag{{ '' if bag.quantity_available == 1 else 's' }} available</small>
+                            </div>
+                            <div class="btn-group" role="group" aria-label="Select reservation quantity">
+                                <button type="button" id="qty-minus" class="btn btn-outline-secondary" aria-label="Decrease quantity">&minus;</button>
+                                <span id="qty-value" class="btn btn-outline-secondary disabled text-dark fw-bold px-3" aria-live="polite">1</span>
+                                <button type="button" id="qty-plus" class="btn btn-outline-secondary" aria-label="Increase quantity">+</button>
+                            </div>
+                        </div>
+
+                        {% if session.get('user_id') %}
                         <div>
-                            <span class="fw-semibold d-block">Quantity</span>
-                            <small class="text-muted">Max {{ bag.quantity_available }} bag{{ '' if bag.quantity_available == 1 else 's' }} available</small>
+                            <label for="pickup_name" class="form-label small fw-semibold mb-1">Full Name for Pickup</label>
+                            <input type="text" class="form-control" id="pickup_name" name="pickup_name"
+                                   value="{{ session.get('user_name', '') }}" required minlength="2">
                         </div>
-                        <div class="btn-group" role="group" aria-label="Select reservation quantity">
-                            <button type="button" id="qty-minus" class="btn btn-outline-secondary" aria-label="Decrease quantity">&minus;</button>
-                            <span id="qty-value" class="btn btn-outline-secondary disabled text-dark fw-bold px-3" aria-live="polite">1</span>
-                            <button type="button" id="qty-plus" class="btn btn-outline-secondary" aria-label="Increase quantity">+</button>
-                        </div>
-                    </div>
 
-                    <div class="bg-light border rounded p-3 d-flex flex-column gap-2">
-                        <div class="d-flex justify-content-between small text-muted">
-                            <span>Bag subtotal (<span id="summary-qty">1</span>x)</span>
-                            <span id="summary-subtotal">${{ "%.2f"|format(bag.discounted_price) }}</span>
+                        <div>
+                            <label for="pickup_phone" class="form-label small fw-semibold mb-1">Phone Number (optional)</label>
+                            <input type="tel" class="form-control" id="pickup_phone" name="pickup_phone"
+                                   placeholder="e.g. 07700 900123">
                         </div>
-                        <div class="d-flex justify-content-between small text-muted">
-                            <span>Platform rescue fee</span>
-                            <span>$0.00</span>
-                        </div>
-                        <div class="border-top pt-2 d-flex justify-content-between fw-bold">
-                            <span>Total due at pickup</span>
-                            <span id="summary-total">${{ "%.2f"|format(bag.discounted_price) }}</span>
-                        </div>
-                    </div>
+                        {% endif %}
 
-                    {% if session.get('user_id') %}
-                        <button type="button" class="btn btn-success w-100 fw-semibold py-2" disabled
-                                title="Reservation checkout will be enabled in Person 3">
-                            Reservation Checkout Ready in Next Step
-                        </button>
-                    {% else %}
-                        <a href="{{ url_for('login') }}" class="btn btn-success w-100 fw-semibold py-2">
-                            Sign In to Reserve
-                        </a>
-                    {% endif %}
+                        <div class="bg-light border rounded p-3 d-flex flex-column gap-2">
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>Bag subtotal (<span id="summary-qty">1</span>x)</span>
+                                <span id="summary-subtotal">${{ "%.2f"|format(bag.discounted_price) }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>Platform rescue fee</span>
+                                <span>$0.00</span>
+                            </div>
+                            <div class="border-top pt-2 d-flex justify-content-between fw-bold">
+                                <span>Total due at pickup</span>
+                                <span id="summary-total">${{ "%.2f"|format(bag.discounted_price) }}</span>
+                            </div>
+                        </div>
+
+                        {% if session.get('user_id') %}
+                            <button type="submit" class="btn btn-success w-100 fw-semibold py-2">
+                                Confirm Reservation
+                            </button>
+                        {% else %}
+                            <a href="{{ url_for('login') }}" class="btn btn-success w-100 fw-semibold py-2">
+                                Sign In to Reserve
+                            </a>
+                        {% endif %}
+                    </form>
                     {% else %}
                     <div class="alert alert-warning mb-0" role="status">
                         This surplus bag is currently sold out. Check back soon or browse other local bags.
@@ -153,6 +170,7 @@
         var maxQty = {{ bag.quantity_available }};
         var unitPrice = {{ "%.2f"|format(bag.discounted_price) }};
         var qtyEl = document.getElementById("qty-value");
+        var qtyInput = document.getElementById("qty-input");
         var sumQtyEl = document.getElementById("summary-qty");
         var subEl = document.getElementById("summary-subtotal");
         var totEl = document.getElementById("summary-total");
@@ -160,6 +178,7 @@
         function update() {
             var total = (qty * unitPrice).toFixed(2);
             qtyEl.textContent = qty;
+            if (qtyInput) qtyInput.value = qty;
             sumQtyEl.textContent = qty;
             subEl.textContent = "$" + total;
             totEl.textContent = "$" + total;
