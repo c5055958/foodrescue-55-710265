@@ -739,6 +739,62 @@ def delete_surplus(bag_id):
     return redirect(url_for("dashboard", tab="listings"))
 
 
+@app.route("/admin")
+def admin_panel():
+    """Render the Admin Panel with marketplace metrics and listing moderation queue."""
+    if not session.get("user_id"):
+        flash("Please sign in as an administrator to access the Admin Panel.", "warning")
+        return redirect(url_for("login"))
+
+    if session.get("user_role") != "admin":
+        flash("Administrator access is required to view this page.", "danger")
+        return redirect(url_for("index"))
+
+    conn = get_db_connection()
+    total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    total_vendors = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'vendor'").fetchone()[0]
+    active_listings = conn.execute("SELECT COUNT(*) FROM food_bags WHERE status = 'approved'").fetchone()[0]
+    pending_listings = conn.execute("SELECT COUNT(*) FROM food_bags WHERE status = 'pending'").fetchone()[0]
+    total_reservations = conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0]
+    collected_reservations = conn.execute(
+        "SELECT COUNT(*) FROM reservations WHERE status = 'Collected'"
+    ).fetchone()[0]
+    non_cancelled_reservations = conn.execute(
+        "SELECT COUNT(*) FROM reservations WHERE status != 'Cancelled'"
+    ).fetchone()[0]
+
+    completion_rate = (
+        round((collected_reservations / non_cancelled_reservations) * 100)
+        if non_cancelled_reservations > 0
+        else 0
+    )
+
+    listings = conn.execute(
+        """
+        SELECT fb.*, u.full_name AS vendor_name
+        FROM food_bags fb
+        JOIN users u ON fb.vendor_id = u.id
+        ORDER BY CASE fb.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+                 fb.created_at DESC, fb.id DESC
+        """
+    ).fetchall()
+
+    users_list = conn.execute(
+        "SELECT id, full_name, email, role, created_at FROM users ORDER BY created_at DESC, id DESC"
+    ).fetchall()
+    conn.close()
+
+    stats = {
+        "total_users": total_users,
+        "total_vendors": total_vendors,
+        "active_listings": active_listings,
+        "pending_listings": pending_listings,
+        "total_reservations": total_reservations,
+        "completion_rate": completion_rate,
+    }
+    return render_template("admin.html", stats=stats, listings=listings, users_list=users_list)
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Register a new customer or vendor account."""
