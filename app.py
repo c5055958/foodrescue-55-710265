@@ -795,6 +795,38 @@ def admin_panel():
     return render_template("admin.html", stats=stats, listings=listings, users_list=users_list)
 
 
+@app.route("/admin/listing/<int:bag_id>/approve", methods=["POST"])
+def admin_approve_listing(bag_id):
+    """Approve a surplus listing for display in the marketplace."""
+    if session.get("user_role") != "admin":
+        flash("Administrator access is required for this action.", "danger")
+        return redirect(url_for("index"))
+
+    conn = get_db_connection()
+    conn.execute("UPDATE food_bags SET status = 'approved' WHERE id = ?", (bag_id,))
+    conn.commit()
+    conn.close()
+
+    flash("Listing approved and published to the marketplace.", "success")
+    return redirect(url_for("admin_panel"))
+
+
+@app.route("/admin/listing/<int:bag_id>/remove", methods=["POST"])
+def admin_remove_listing(bag_id):
+    """Remove a surplus listing from the marketplace moderation queue."""
+    if session.get("user_role") != "admin":
+        flash("Administrator access is required for this action.", "danger")
+        return redirect(url_for("index"))
+
+    conn = get_db_connection()
+    conn.execute("UPDATE food_bags SET status = 'removed' WHERE id = ?", (bag_id,))
+    conn.commit()
+    conn.close()
+
+    flash("Listing removed from the marketplace.", "warning")
+    return redirect(url_for("admin_panel"))
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Register a new customer or vendor account."""
