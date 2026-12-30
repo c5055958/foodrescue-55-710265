@@ -90,10 +90,10 @@
                                    placeholder="e.g. Today, 5:30 PM – 7:00 PM">
                         </div>
                         <div class="col-md-6">
-                            <label for="image_url" class="form-label fw-semibold">Photo URL (optional)</label>
-                            <input type="url" class="form-control" id="image_url" name="image_url"
+                            <label for="image_url" class="form-label fw-semibold">Photo URL or Relative Path (optional)</label>
+                            <input type="text" class="form-control" id="image_url" name="image_url"
                                    value="{{ form_data.get('image_url', '') }}"
-                                   placeholder="https://example.com/photo.jpg">
+                                   placeholder="https://example.com/photo.jpg or /static/images/pastry-bag.jpg">
                         </div>
                     </div>
 
