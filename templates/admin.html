@@ -84,7 +84,7 @@
                                 <div>{{ item.shop_name }}</div>
                                 <small>{{ item.vendor_name }}</small>
                             </td>
-                            <td class="px-4 py-3 fw-semibold">${{ "%.2f"|format(item.discounted_price) }}</td>
+                            <td class="px-4 py-3 fw-semibold">&pound;{{ "%.2f"|format(item.discounted_price) }}</td>
                             <td class="px-4 py-3">
                                 {% if item.status == 'approved' %}
                                     <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-1">Approved</span>

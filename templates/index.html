@@ -106,8 +106,8 @@
                     </div>
                     <div class="card-footer bg-white d-flex justify-content-between align-items-center">
                         <div>
-                            <span class="h5 fw-bold text-success mb-0">${{ "%.2f"|format(bag.discounted_price) }}</span>
-                            <small class="text-muted text-decoration-line-through ms-1">${{ "%.2f"|format(bag.original_price) }}</small>
+                            <span class="h5 fw-bold text-success mb-0">&pound;{{ "%.2f"|format(bag.discounted_price) }}</span>
+                            <small class="text-muted text-decoration-line-through ms-1">&pound;{{ "%.2f"|format(bag.original_price) }}</small>
                         </div>
                         <a href="{{ url_for('bag_detail', bag_id=bag.id) }}" class="btn btn-success btn-sm fw-semibold">Reserve</a>
                     </div>
