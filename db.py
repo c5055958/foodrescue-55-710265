@@ -20,6 +20,12 @@ def init_db():
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
         conn.executescript(f.read())
 
+    # Safely add cancel_reason column to existing databases created prior to this update
+    res_cols = [row["name"] for row in conn.execute("PRAGMA table_info(reservations)").fetchall()]
+    if "cancel_reason" not in res_cols:
+        conn.execute("ALTER TABLE reservations ADD COLUMN cancel_reason TEXT DEFAULT ''")
+        conn.commit()
+
     # Seed default admin, demo customer, and vendor if no users exist
     existing = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if existing == 0:

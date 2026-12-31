@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS reservations (
     pickup_name TEXT NOT NULL DEFAULT '',
     pickup_phone TEXT DEFAULT '',
     status TEXT NOT NULL CHECK (status IN ('Reserved', 'Collected', 'Cancelled')) DEFAULT 'Reserved',
+    cancel_reason TEXT DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     FOREIGN KEY (food_bag_id) REFERENCES food_bags (id) ON DELETE CASCADE

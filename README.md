@@ -20,7 +20,9 @@ Open `http://127.0.0.1:5000` in your browser.
 * `/browse` — Search and filter bags by keyword, location, dietary tags, max price, and pickup window
 * `/bag/<id>` — Food bag details, pickup instructions, and reservation form
 * `/post-surplus`, `/edit-surplus/<id>` — Vendor surplus listing creation and editing
-* `/reserve/<id>` — Stock-validated food bag reservation
-* `/dashboard` — Customer reservations and vendor listings/incoming orders management
+* `/reserve/<id>` — Stock-validated food bag reservation with instant alerts
+* `/reservation/<id>/cancel`, `/reservation/<id>/status` — Customer/vendor cancellation with reason note and stock restoration
+* `/dashboard` — Customer reservations (with View Order & Cancel Order popups) and vendor listings/incoming orders management
+* `/notifications` — In-app Notification Center with Unread/Read tabs and detailed alert popups
 * `/admin` — Admin-only marketplace overview, moderation queue, and user directory
 * `/export-csv` — Vendor/admin CSV export (`?type=listings` or `?type=reservations`)

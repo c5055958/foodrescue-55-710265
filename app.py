@@ -611,7 +611,12 @@ def dashboard():
             fb.title AS bag_title,
             fb.shop_name,
             fb.pickup_window,
-            fb.location
+            fb.location,
+            fb.description AS bag_description,
+            fb.pickup_instructions,
+            fb.discounted_price,
+            fb.original_price,
+            fb.image_url
         FROM reservations r
         JOIN food_bags fb ON r.food_bag_id = fb.id
         WHERE r.user_id = ?
@@ -702,10 +707,15 @@ def dashboard():
 
 @app.route("/reservation/<int:reservation_id>/cancel", methods=["POST"])
 def cancel_reservation(reservation_id):
-    """Allow a customer (or admin) to cancel their own reserved order and restore stock."""
+    """Allow a customer (or admin) to cancel their own reserved order with a reason and restore stock."""
     if not session.get("user_id"):
         flash("Please sign in to cancel a reservation.", "warning")
         return redirect(url_for("login"))
+
+    cancel_reason = request.form.get("cancel_reason", "").strip()
+    if len(cancel_reason) < 3:
+        flash("Please provide a short reason for cancelling this order (at least 3 characters).", "danger")
+        return redirect(url_for("dashboard"))
 
     conn = get_db_connection()
     row = conn.execute(
@@ -737,13 +747,16 @@ def cancel_reservation(reservation_id):
         "UPDATE food_bags SET quantity_available = quantity_available + ? WHERE id = ?",
         (row["quantity"], row["food_bag_id"]),
     )
-    conn.execute("UPDATE reservations SET status = 'Cancelled' WHERE id = ?", (reservation_id,))
+    conn.execute(
+        "UPDATE reservations SET status = 'Cancelled', cancel_reason = ? WHERE id = ?",
+        (cancel_reason, reservation_id),
+    )
 
     _create_notification(
         conn,
         row["user_id"],
         "Order Cancelled",
-        f"You cancelled order #{row['reservation_code']} ({row['quantity']}x {row['bag_title']}).",
+        f"You cancelled order #{row['reservation_code']} ({row['quantity']}x {row['bag_title']}). Reason: {cancel_reason}",
         alert_type="warning",
         reservation_id=reservation_id,
     )
@@ -752,7 +765,7 @@ def cancel_reservation(reservation_id):
             conn,
             row["vendor_id"],
             "Customer Cancelled Order",
-            f"{row['pickup_name'] or 'Customer'} cancelled order #{row['reservation_code']} ({row['quantity']}x {row['bag_title']}). Stock restored.",
+            f"{row['pickup_name'] or 'Customer'} cancelled order #{row['reservation_code']} ({row['quantity']}x {row['bag_title']}). Reason: {cancel_reason}. Stock restored.",
             alert_type="warning",
             reservation_id=reservation_id,
         )
@@ -761,7 +774,7 @@ def cancel_reservation(reservation_id):
     conn.close()
 
     flash(
-        f"Alert: Order #{row['reservation_code']} ({row['bag_title']}) has been cancelled and stock restored.",
+        f"Alert: Order #{row['reservation_code']} ({row['bag_title']}) cancelled. Reason: {cancel_reason}",
         "warning",
     )
     return redirect(url_for("dashboard"))
@@ -775,8 +788,13 @@ def update_reservation_status(reservation_id):
         return redirect(url_for("login"))
 
     new_status = request.form.get("status", "").strip()
+    cancel_reason = request.form.get("cancel_reason", "").strip()
     if new_status not in ("Reserved", "Collected", "Cancelled"):
         flash("Invalid reservation status selected.", "danger")
+        return redirect(url_for("dashboard", tab="listings"))
+
+    if new_status == "Cancelled" and len(cancel_reason) < 3:
+        flash("Please provide a short cancellation reason (at least 3 characters).", "danger")
         return redirect(url_for("dashboard", tab="listings"))
 
     conn = get_db_connection()
@@ -818,9 +836,10 @@ def update_reservation_status(reservation_id):
                 flash("Not enough stock remaining to reopen this cancelled reservation.", "danger")
                 return redirect(url_for("dashboard", tab="listings"))
 
+        updated_reason = cancel_reason if new_status == "Cancelled" else ""
         conn.execute(
-            "UPDATE reservations SET status = ? WHERE id = ?",
-            (new_status, reservation_id),
+            "UPDATE reservations SET status = ?, cancel_reason = ? WHERE id = ?",
+            (new_status, updated_reason, reservation_id),
         )
 
         if new_status == "Cancelled":
@@ -828,7 +847,7 @@ def update_reservation_status(reservation_id):
                 conn,
                 row["user_id"],
                 "Order Cancelled by Shop",
-                f"Order #{row['reservation_code']} ({row['bag_title']}) was cancelled by the shop.",
+                f"Order #{row['reservation_code']} ({row['bag_title']}) was cancelled by the shop. Reason: {cancel_reason}",
                 alert_type="danger",
                 reservation_id=reservation_id,
             )
@@ -836,11 +855,11 @@ def update_reservation_status(reservation_id):
                 conn,
                 row["vendor_id"],
                 "Order Cancelled",
-                f"You cancelled order #{row['reservation_code']} ({row['bag_title']}). {row['quantity']}x bag(s) returned to stock.",
+                f"You cancelled order #{row['reservation_code']} ({row['bag_title']}). Reason: {cancel_reason}. {row['quantity']}x bag(s) returned to stock.",
                 alert_type="warning",
                 reservation_id=reservation_id,
             )
-            flash_msg = f"Alert: Order #{row['reservation_code']} cancelled and stock restored."
+            flash_msg = f"Alert: Order #{row['reservation_code']} cancelled. Reason: {cancel_reason}"
             flash_cat = "warning"
         elif new_status == "Collected":
             _create_notification(
@@ -909,7 +928,7 @@ def delete_surplus(bag_id):
 
 @app.route("/notifications")
 def notifications_page():
-    """Render the user's in-app notification center for orders and cancellations."""
+    """Render the user's in-app notification center with Unread and Read tabs."""
     if not session.get("user_id"):
         flash("Please sign in to view your notifications.", "warning")
         return redirect(url_for("login"))
@@ -917,9 +936,20 @@ def notifications_page():
     conn = get_db_connection()
     items = conn.execute(
         """
-        SELECT n.*, r.reservation_code
+        SELECT
+            n.*,
+            r.reservation_code,
+            r.quantity AS order_qty,
+            r.total_price,
+            r.status AS order_status,
+            r.cancel_reason,
+            fb.title AS bag_title,
+            fb.shop_name,
+            fb.pickup_window,
+            fb.location
         FROM notifications n
         LEFT JOIN reservations r ON n.reservation_id = r.id
+        LEFT JOIN food_bags fb ON r.food_bag_id = fb.id
         WHERE n.user_id = ?
         ORDER BY n.created_at DESC, n.id DESC
         """,
@@ -927,7 +957,18 @@ def notifications_page():
     ).fetchall()
     conn.close()
 
-    return render_template("notifications.html", notifications=items)
+    unread_notifications = [item for item in items if item["is_read"] == 0]
+    read_notifications = [item for item in items if item["is_read"] == 1]
+
+    requested_tab = request.args.get("tab", "").strip().lower()
+    active_tab = requested_tab if requested_tab in ("unread", "read") else "unread"
+
+    return render_template(
+        "notifications.html",
+        unread_notifications=unread_notifications,
+        read_notifications=read_notifications,
+        active_tab=active_tab,
+    )
 
 
 @app.route("/notifications/<int:notif_id>/read", methods=["POST"])
@@ -943,7 +984,7 @@ def mark_notification_read(notif_id):
     )
     conn.commit()
     conn.close()
-    return redirect(url_for("notifications_page"))
+    return redirect(url_for("notifications_page", tab="unread"))
 
 
 @app.route("/notifications/read-all", methods=["POST"])
@@ -960,7 +1001,7 @@ def mark_all_notifications_read():
     conn.commit()
     conn.close()
     flash("All notifications marked as read.", "info")
-    return redirect(url_for("notifications_page"))
+    return redirect(url_for("notifications_page", tab="read"))
 
 
 @app.route("/admin")
