@@ -55,6 +55,16 @@
 
                     <div class="d-flex align-items-center gap-2">
                         {% if session.get('user_id') %}
+                            <a href="{{ url_for('notifications_page') }}"
+                               class="btn btn-outline-success btn-sm position-relative d-inline-flex align-items-center justify-content-center"
+                               aria-label="Notifications ({{ unread_notifications_count }} unread)">
+                                <span class="material-symbols-outlined fs-6" aria-hidden="true">notifications</span>
+                                {% if unread_notifications_count > 0 %}
+                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                    {{ unread_notifications_count }}
+                                </span>
+                                {% endif %}
+                            </a>
                             <span class="text-muted small me-2">Hi, {{ session.get('user_name') }} ({{ session.get('user_role')|capitalize }})</span>
                             <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary btn-sm fw-semibold">Logout</a>
                         {% else %}
@@ -93,6 +103,7 @@
                 <a href="{{ url_for('post_surplus') }}" class="text-muted text-decoration-none">Post Surplus</a>
                 {% if session.get('user_id') %}
                     <a href="{{ url_for('dashboard') }}" class="text-muted text-decoration-none">Dashboard</a>
+                    <a href="{{ url_for('notifications_page') }}" class="text-muted text-decoration-none">Notifications</a>
                 {% else %}
                     <a href="{{ url_for('login') }}" class="text-muted text-decoration-none">Login</a>
                     <a href="{{ url_for('register') }}" class="text-muted text-decoration-none">Register</a>

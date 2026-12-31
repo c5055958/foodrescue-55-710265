@@ -57,7 +57,7 @@
                                 <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Pickup Window</th>
                                 <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Total</th>
                                 <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Status</th>
-                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold text-end">Details</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -78,7 +78,15 @@
                                     {% endif %}
                                 </td>
                                 <td class="px-4 py-3 text-end">
-                                    <a href="{{ url_for('bag_detail', bag_id=res.food_bag_id) }}" class="small fw-semibold text-success text-decoration-none">View Bag</a>
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        <a href="{{ url_for('bag_detail', bag_id=res.food_bag_id) }}" class="btn btn-outline-secondary btn-sm fw-semibold">View Bag</a>
+                                        {% if res.status == 'Reserved' %}
+                                        <form method="POST" action="{{ url_for('cancel_reservation', reservation_id=res.id) }}"
+                                              onsubmit="return confirm('Cancel order #{{ res.reservation_code }} ({{ res.bag_title }})? This will restore stock for the shop.');">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">Cancel Order</button>
+                                        </form>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -211,7 +219,9 @@
                                     {% endif %}
                                 </td>
                                 <td class="px-4 py-3 text-end">
-                                    <form method="POST" action="{{ url_for('update_reservation_status', reservation_id=order.id) }}" class="d-inline-flex gap-2 align-items-center justify-content-end">
+                                    <form method="POST" action="{{ url_for('update_reservation_status', reservation_id=order.id) }}"
+                                          onsubmit="if (this.status.value === 'Cancelled') { return confirm('Cancel order #{{ order.reservation_code }} and notify the customer?'); }"
+                                          class="d-inline-flex gap-2 align-items-center justify-content-end">
                                         <label for="status-{{ order.id }}" class="visually-hidden">Reservation status</label>
                                         <select id="status-{{ order.id }}" name="status" class="form-select form-select-sm" style="width: auto;">
                                             <option value="Reserved" {% if order.status == 'Reserved' %}selected{% endif %}>Reserved</option>

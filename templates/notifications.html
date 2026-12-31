@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications — SurplusBite{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 fw-bold text-dark mb-1">
+                Notifications &amp; Order Alerts
+                {% if unread_notifications_count > 0 %}
+                <span class="badge rounded-pill bg-danger fs-6 align-middle ms-2">{{ unread_notifications_count }} unread</span>
+                {% endif %}
+            </h1>
+            <p class="text-muted mb-0">Alerts for every reservation, order confirmation, pickup collection, and cancellation.</p>
+        </div>
+
+        <div class="d-flex gap-2">
+            {% if unread_notifications_count > 0 %}
+            <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+                <button type="submit" class="btn btn-outline-success fw-semibold d-inline-flex align-items-center gap-1">
+                    <span class="material-symbols-outlined fs-6" aria-hidden="true">done_all</span>
+                    <span>Mark All as Read</span>
+                </button>
+            </form>
+            {% endif %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn-success fw-semibold">Go to Dashboard</a>
+        </div>
+    </div>
+
+    {% if notifications %}
+    <div class="d-flex flex-column gap-3">
+        {% for item in notifications %}
+        <article class="card border shadow-sm {% if item.is_read == 0 %}border-start border-4 border-success{% else %}opacity-75{% endif %}">
+            <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div class="d-flex align-items-start gap-3">
+                    {% if item.alert_type == 'success' %}
+                        <span class="badge rounded-circle bg-success-subtle text-success-emphasis p-2">
+                            <span class="material-symbols-outlined fs-5" aria-hidden="true">check_circle</span>
+                        </span>
+                    {% elif item.alert_type == 'warning' %}
+                        <span class="badge rounded-circle bg-warning-subtle text-warning-emphasis p-2">
+                            <span class="material-symbols-outlined fs-5" aria-hidden="true">warning</span>
+                        </span>
+                    {% elif item.alert_type == 'danger' %}
+                        <span class="badge rounded-circle bg-danger-subtle text-danger-emphasis p-2">
+                            <span class="material-symbols-outlined fs-5" aria-hidden="true">cancel</span>
+                        </span>
+                    {% else %}
+                        <span class="badge rounded-circle bg-primary-subtle text-primary-emphasis p-2">
+                            <span class="material-symbols-outlined fs-5" aria-hidden="true">notifications</span>
+                        </span>
+                    {% endif %}
+
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h2 class="h6 fw-bold text-dark mb-0">{{ item.title }}</h2>
+                            {% if item.is_read == 0 %}
+                            <span class="badge rounded-pill bg-success text-white">New</span>
+                            {% endif %}
+                            {% if item.reservation_code %}
+                            <span class="badge bg-light text-dark border font-monospace">#{{ item.reservation_code }}</span>
+                            {% endif %}
+                        </div>
+                        <p class="mb-1 text-dark">{{ item.message }}</p>
+                        <small class="text-muted">{{ item.created_at }}</small>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-sm fw-semibold">View Order</a>
+                    {% if item.is_read == 0 %}
+                    <form method="POST" action="{{ url_for('mark_notification_read', notif_id=item.id) }}">
+                        <button type="submit" class="btn btn-outline-success btn-sm fw-semibold">Mark Read</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card border shadow-sm p-5 text-center">
+        <span class="material-symbols-outlined text-muted mb-2" style="font-size: 2.5rem;" aria-hidden="true">notifications_off</span>
+        <h2 class="h5 fw-bold">No notifications yet</h2>
+        <p class="text-muted mb-3">Alerts will appear here whenever you reserve, receive, collect, or cancel an order.</p>
+        <div>
+            <a href="{{ url_for('browse') }}" class="btn btn-success fw-semibold">Browse Surplus Food</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

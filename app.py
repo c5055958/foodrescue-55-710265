@@ -14,6 +14,32 @@ app.secret_key = os.environ.get("SECRET_KEY", "foodrescue-dev-secret-key-2027")
 init_db()
 
 
+def _create_notification(conn, user_id, title, message, alert_type="info", reservation_id=None):
+    """Persist an in-app notification alert for a user."""
+    conn.execute(
+        """
+        INSERT INTO notifications (user_id, reservation_id, title, message, alert_type)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (user_id, reservation_id, title, message, alert_type),
+    )
+
+
+@app.context_processor
+def inject_unread_notifications():
+    """Make unread notification count available to all templates."""
+    user_id = session.get("user_id")
+    if not user_id:
+        return {"unread_notifications_count": 0}
+    conn = get_db_connection()
+    count = conn.execute(
+        "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0",
+        (user_id,),
+    ).fetchone()[0]
+    conn.close()
+    return {"unread_notifications_count": count}
+
+
 @app.route("/")
 def index():
     """Render the FoodRescue landing page with featured surplus food bags."""
@@ -498,7 +524,7 @@ def reserve_bag(bag_id):
 
     conn = get_db_connection()
     bag = conn.execute(
-        "SELECT id, title, discounted_price, quantity_available, status FROM food_bags WHERE id = ?",
+        "SELECT id, vendor_id, title, discounted_price, quantity_available, status FROM food_bags WHERE id = ?",
         (bag_id,),
     ).fetchone()
 
@@ -527,7 +553,7 @@ def reserve_bag(bag_id):
 
     total_price = round(bag["discounted_price"] * quantity, 2)
     code = _generate_reservation_code(conn)
-    conn.execute(
+    cursor = conn.execute(
         """
         INSERT INTO reservations (
             reservation_code, user_id, food_bag_id, quantity,
@@ -536,10 +562,33 @@ def reserve_bag(bag_id):
         """,
         (code, session["user_id"], bag_id, quantity, total_price, pickup_name, pickup_phone),
     )
+    reservation_id = cursor.lastrowid
+
+    _create_notification(
+        conn,
+        session["user_id"],
+        "Reservation Confirmed",
+        f"Order #{code} for {quantity}x {bag['title']} (£{total_price:.2f}) has been reserved.",
+        alert_type="success",
+        reservation_id=reservation_id,
+    )
+    if bag["vendor_id"] != session["user_id"]:
+        _create_notification(
+            conn,
+            bag["vendor_id"],
+            "New Customer Order",
+            f"{pickup_name} reserved {quantity}x {bag['title']} (Order #{code}, £{total_price:.2f}).",
+            alert_type="info",
+            reservation_id=reservation_id,
+        )
+
     conn.commit()
     conn.close()
 
-    flash(f"Reservation confirmed! Your pickup code is #{code} for {bag['title']}.", "success")
+    flash(
+        f"Order confirmed! Pickup code #{code} for {quantity}x {bag['title']} (£{total_price:.2f}). Notification sent.",
+        "success",
+    )
     return redirect(url_for("dashboard"))
 
 
@@ -651,6 +700,73 @@ def dashboard():
     )
 
 
+@app.route("/reservation/<int:reservation_id>/cancel", methods=["POST"])
+def cancel_reservation(reservation_id):
+    """Allow a customer (or admin) to cancel their own reserved order and restore stock."""
+    if not session.get("user_id"):
+        flash("Please sign in to cancel a reservation.", "warning")
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+    row = conn.execute(
+        """
+        SELECT r.*, fb.vendor_id, fb.title AS bag_title
+        FROM reservations r
+        JOIN food_bags fb ON r.food_bag_id = fb.id
+        WHERE r.id = ?
+        """,
+        (reservation_id,),
+    ).fetchone()
+
+    if row is None:
+        conn.close()
+        flash("Reservation not found.", "warning")
+        return redirect(url_for("dashboard"))
+
+    if session.get("user_role") != "admin" and row["user_id"] != session["user_id"]:
+        conn.close()
+        flash("You do not have permission to cancel this order.", "danger")
+        return redirect(url_for("dashboard"))
+
+    if row["status"] != "Reserved":
+        conn.close()
+        flash(f"Order #{row['reservation_code']} cannot be cancelled because it is {row['status']}.", "warning")
+        return redirect(url_for("dashboard"))
+
+    conn.execute(
+        "UPDATE food_bags SET quantity_available = quantity_available + ? WHERE id = ?",
+        (row["quantity"], row["food_bag_id"]),
+    )
+    conn.execute("UPDATE reservations SET status = 'Cancelled' WHERE id = ?", (reservation_id,))
+
+    _create_notification(
+        conn,
+        row["user_id"],
+        "Order Cancelled",
+        f"You cancelled order #{row['reservation_code']} ({row['quantity']}x {row['bag_title']}).",
+        alert_type="warning",
+        reservation_id=reservation_id,
+    )
+    if row["vendor_id"] != row["user_id"]:
+        _create_notification(
+            conn,
+            row["vendor_id"],
+            "Customer Cancelled Order",
+            f"{row['pickup_name'] or 'Customer'} cancelled order #{row['reservation_code']} ({row['quantity']}x {row['bag_title']}). Stock restored.",
+            alert_type="warning",
+            reservation_id=reservation_id,
+        )
+
+    conn.commit()
+    conn.close()
+
+    flash(
+        f"Alert: Order #{row['reservation_code']} ({row['bag_title']}) has been cancelled and stock restored.",
+        "warning",
+    )
+    return redirect(url_for("dashboard"))
+
+
 @app.route("/reservation/<int:reservation_id>/status", methods=["POST"])
 def update_reservation_status(reservation_id):
     """Allow the owning vendor or admin to update a reservation's status."""
@@ -666,7 +782,7 @@ def update_reservation_status(reservation_id):
     conn = get_db_connection()
     row = conn.execute(
         """
-        SELECT r.*, fb.vendor_id
+        SELECT r.*, fb.vendor_id, fb.title AS bag_title
         FROM reservations r
         JOIN food_bags fb ON r.food_bag_id = fb.id
         WHERE r.id = ?
@@ -706,8 +822,51 @@ def update_reservation_status(reservation_id):
             "UPDATE reservations SET status = ? WHERE id = ?",
             (new_status, reservation_id),
         )
+
+        if new_status == "Cancelled":
+            _create_notification(
+                conn,
+                row["user_id"],
+                "Order Cancelled by Shop",
+                f"Order #{row['reservation_code']} ({row['bag_title']}) was cancelled by the shop.",
+                alert_type="danger",
+                reservation_id=reservation_id,
+            )
+            _create_notification(
+                conn,
+                row["vendor_id"],
+                "Order Cancelled",
+                f"You cancelled order #{row['reservation_code']} ({row['bag_title']}). {row['quantity']}x bag(s) returned to stock.",
+                alert_type="warning",
+                reservation_id=reservation_id,
+            )
+            flash_msg = f"Alert: Order #{row['reservation_code']} cancelled and stock restored."
+            flash_cat = "warning"
+        elif new_status == "Collected":
+            _create_notification(
+                conn,
+                row["user_id"],
+                "Order Collected",
+                f"Order #{row['reservation_code']} ({row['bag_title']}) is marked Collected. Enjoy your meal!",
+                alert_type="success",
+                reservation_id=reservation_id,
+            )
+            flash_msg = f"Order #{row['reservation_code']} marked as Collected. Customer notified."
+            flash_cat = "success"
+        else:
+            _create_notification(
+                conn,
+                row["user_id"],
+                "Order Status Updated",
+                f"Order #{row['reservation_code']} ({row['bag_title']}) status was updated to Reserved.",
+                alert_type="info",
+                reservation_id=reservation_id,
+            )
+            flash_msg = f"Order #{row['reservation_code']} updated to Reserved."
+            flash_cat = "info"
+
         conn.commit()
-        flash(f"Reservation #{row['reservation_code']} updated to {new_status}.", "success")
+        flash(flash_msg, flash_cat)
 
     conn.close()
     return redirect(url_for("dashboard", tab="listings"))
@@ -734,11 +893,74 @@ def delete_surplus(bag_id):
         return redirect(url_for("dashboard"))
 
     conn.execute("UPDATE food_bags SET status = 'removed' WHERE id = ?", (bag_id,))
+    _create_notification(
+        conn,
+        session["user_id"],
+        "Surplus Listing Removed",
+        f"Your surplus listing '{bag['title']}' was removed from the marketplace.",
+        alert_type="warning",
+    )
     conn.commit()
     conn.close()
 
-    flash(f"Listing '{bag['title']}' has been removed.", "info")
+    flash(f"Alert: Listing '{bag['title']}' has been removed.", "warning")
     return redirect(url_for("dashboard", tab="listings"))
+
+
+@app.route("/notifications")
+def notifications_page():
+    """Render the user's in-app notification center for orders and cancellations."""
+    if not session.get("user_id"):
+        flash("Please sign in to view your notifications.", "warning")
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+    items = conn.execute(
+        """
+        SELECT n.*, r.reservation_code
+        FROM notifications n
+        LEFT JOIN reservations r ON n.reservation_id = r.id
+        WHERE n.user_id = ?
+        ORDER BY n.created_at DESC, n.id DESC
+        """,
+        (session["user_id"],),
+    ).fetchall()
+    conn.close()
+
+    return render_template("notifications.html", notifications=items)
+
+
+@app.route("/notifications/<int:notif_id>/read", methods=["POST"])
+def mark_notification_read(notif_id):
+    """Mark a single notification as read."""
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+    conn.execute(
+        "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?",
+        (notif_id, session["user_id"]),
+    )
+    conn.commit()
+    conn.close()
+    return redirect(url_for("notifications_page"))
+
+
+@app.route("/notifications/read-all", methods=["POST"])
+def mark_all_notifications_read():
+    """Mark all notifications for the current user as read."""
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+    conn.execute(
+        "UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0",
+        (session["user_id"],),
+    )
+    conn.commit()
+    conn.close()
+    flash("All notifications marked as read.", "info")
+    return redirect(url_for("notifications_page"))
 
 
 @app.route("/admin")
