@@ -69,3 +69,21 @@ CREATE TABLE IF NOT EXISTS reservations (
 CREATE INDEX IF NOT EXISTS idx_reservations_user_id ON reservations (user_id);
 CREATE INDEX IF NOT EXISTS idx_reservations_food_bag_id ON reservations (food_bag_id);
 CREATE INDEX IF NOT EXISTS idx_reservations_status ON reservations (status);
+
+-- Person 3: User & vendor notifications table
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    reservation_id INTEGER,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    alert_type TEXT NOT NULL CHECK (alert_type IN ('info', 'success', 'warning', 'danger')) DEFAULT 'info',
+    is_read INTEGER NOT NULL CHECK (is_read IN (0, 1)) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (reservation_id) REFERENCES reservations (id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications (user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications (is_read);
