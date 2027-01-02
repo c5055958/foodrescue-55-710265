@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit Surplus Food Bag{% else %}Post Surplus Food Bag{% endif %} — SurplusBite{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-9 col-xl-8">
+            <div class="mb-4">
+                <h1 class="h2 fw-bold text-dark mb-1">
+                    {% if is_edit %}Edit Surplus Food Bag{% else %}Post Surplus Food Bag{% endif %}
+                </h1>
+                <p class="text-muted mb-0">
+                    List unsold fresh food from your cafe, bakery, or restaurant for local evening or afternoon pickup.
+                </p>
+            </div>
+
+            <form method="POST"
+                  action="{% if is_edit %}{{ url_for('edit_surplus', bag_id=bag_id) }}{% else %}{{ url_for('post_surplus') }}{% endif %}"
+                  class="card border shadow-sm">
+                <div class="card-body p-4 p-md-5 d-flex flex-column gap-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="title" class="form-label fw-semibold">Food Bag Title</label>
+                            <input type="text" class="form-control" id="title" name="title"
+                                   value="{{ form_data.get('title', '') }}" required minlength="3"
+                                   placeholder="e.g. Evening Croissant &amp; Sourdough Box">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="shop_name" class="form-label fw-semibold">Shop Name</label>
+                            <input type="text" class="form-control" id="shop_name" name="shop_name"
+                                   value="{{ form_data.get('shop_name', '') }}" required minlength="2"
+                                   placeholder="Your cafe, bakery, or restaurant name">
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label for="location" class="form-label fw-semibold">Shop Location / Neighborhood</label>
+                            <input type="text" class="form-control" id="location" name="location"
+                                   value="{{ form_data.get('location', '') }}" required minlength="2"
+                                   placeholder="e.g. 214 Maplewood Ave, Downtown">
+                        </div>
+                        <div class="col-md-5">
+                            <label for="pickup_period" class="form-label fw-semibold">Pickup Period</label>
+                            <select class="form-select" id="pickup_period" name="pickup_period" required>
+                                <option value="afternoon" {% if form_data.get('pickup_period') == 'afternoon' %}selected{% endif %}>
+                                    Afternoon (2 PM – 5 PM)
+                                </option>
+                                <option value="evening" {% if form_data.get('pickup_period', 'evening') == 'evening' %}selected{% endif %}>
+                                    Evening (5 PM – 9 PM)
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="description" class="form-label fw-semibold">Description</label>
+                        <textarea class="form-control" id="description" name="description" rows="3"
+                                  required minlength="10"
+                                  placeholder="Describe what customers can expect inside the surprise bag...">{{ form_data.get('description', '') }}</textarea>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-sm-4">
+                            <label for="original_price" class="form-label fw-semibold">Original Price (&pound;)</label>
+                            <input type="number" step="0.01" min="0.50" class="form-control" id="original_price"
+                                   name="original_price" value="{{ form_data.get('original_price', '') }}"
+                                   required placeholder="18.00">
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="discounted_price" class="form-label fw-semibold">Discounted Price (&pound;)</label>
+                            <input type="number" step="0.01" min="0.50" class="form-control" id="discounted_price"
+                                   name="discounted_price" value="{{ form_data.get('discounted_price', '') }}"
+                                   required placeholder="5.99">
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="quantity_available" class="form-label fw-semibold">Quantity Available</label>
+                            <input type="number" min="{{ 0 if is_edit else 1 }}" step="1" class="form-control"
+                                   id="quantity_available" name="quantity_available"
+                                   value="{{ form_data.get('quantity_available', 3) }}" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="pickup_window" class="form-label fw-semibold">Pickup Time Window</label>
+                            <input type="text" class="form-control" id="pickup_window" name="pickup_window"
+                                   value="{{ form_data.get('pickup_window', '') }}" required minlength="4"
+                                   placeholder="e.g. Today, 5:30 PM – 7:00 PM">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="image_url" class="form-label fw-semibold">Photo URL or Relative Path (optional)</label>
+                            <input type="text" class="form-control" id="image_url" name="image_url"
+                                   value="{{ form_data.get('image_url', '') }}"
+                                   placeholder="https://example.com/photo.jpg or /static/images/pastry-bag.jpg">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="pickup_instructions" class="form-label fw-semibold">Pickup Instructions</label>
+                        <input type="text" class="form-control" id="pickup_instructions" name="pickup_instructions"
+                               value="{{ form_data.get('pickup_instructions', '') }}"
+                               placeholder="e.g. Enter through main door and show reservation code at the counter.">
+                    </div>
+
+                    <fieldset>
+                        <legend class="form-label fw-semibold mb-2">Dietary Tags (select all that apply)</legend>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% set selected_ids = form_data.get('tag_ids', []) %}
+                            {% for tag in all_tags %}
+                            <div class="form-check form-check-inline border rounded-pill px-3 py-2 bg-light m-0">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" name="tags"
+                                       id="form-tag-{{ tag.id }}" value="{{ tag.id }}"
+                                       {% if tag.id in selected_ids %}checked{% endif %}>
+                                <label class="form-check-label small fw-semibold" for="form-tag-{{ tag.id }}">
+                                    {{ tag.name }}
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+
+                    <div class="border-top pt-3 d-flex justify-content-end gap-2">
+                        <a href="{% if is_edit %}{{ url_for('bag_detail', bag_id=bag_id) }}{% else %}{{ url_for('browse') }}{% endif %}"
+                           class="btn btn-outline-secondary fw-semibold px-4">Cancel</a>
+                        <button type="submit" class="btn btn-success fw-semibold px-4">
+                            {% if is_edit %}Save Changes{% else %}Publish Surplus Bag{% endif %}
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

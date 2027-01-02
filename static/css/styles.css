@@ -1,0 +1,39 @@
+/* FoodRescue Custom Styles - Accessible Contrast & Clean Bootstrap Overrides */
+
+:root {
+    --fr-green: #198754;
+    --fr-dark-green: #146c43;
+}
+
+body {
+    font-family: "Radio Canada Big", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #171d19;
+}
+
+h1, h2, h3, h4, h5, h6, .navbar-brand {
+    font-family: "Mulish", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.hero-section {
+    background: linear-gradient(135deg, #198754 0%, #0f5132 100%);
+    color: #ffffff;
+    border-radius: 0.75rem;
+}
+
+.feature-card {
+    transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.feature-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid #ffc107;
+    outline-offset: 2px;
+}

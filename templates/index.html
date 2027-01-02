@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}SurplusBite — Save Good Food. Save Money.{% endblock %}
+
+{% block content %}
+<!-- Hero Banner (12-column Bootstrap Grid) -->
+<section class="bg-white border-bottom py-5">
+    <div class="container">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-7">
+                <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-2 mb-3 d-inline-flex align-items-center gap-1">
+                    <span class="material-symbols-outlined fs-6" aria-hidden="true">volunteer_activism</span>
+                    Local Cafe, Bakery &amp; Restaurant Rescue
+                </span>
+                <h1 class="display-5 fw-bold text-dark mb-3">Save Good Food. Save Money.</h1>
+                <p class="lead text-muted mb-4">
+                    Rescue fresh, unsold surplus bags from neighborhood bakeries, cafes, and restaurants at up to 70% off before closing time.
+                </p>
+
+                <!-- Search Bar -->
+                <form action="{{ url_for('browse') }}" method="GET" class="bg-light border rounded-3 p-2 shadow-sm mb-4">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-sm-5">
+                            <input type="text" class="form-control" name="location" aria-label="Location or neighborhood" placeholder="City, zip code, or neighborhood">
+                        </div>
+                        <div class="col-sm-4">
+                            <select class="form-select" name="tag" aria-label="Dietary tag">
+                                <option value="">All Dietary Tags</option>
+                                <option value="vegan">Vegan</option>
+                                <option value="halal">Halal</option>
+                                <option value="gluten-free">Gluten-Free</option>
+                                <option value="vegetarian">Vegetarian</option>
+                                <option value="dairy-free">Dairy-Free</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-3 d-grid">
+                            <button type="submit" class="btn btn-success fw-semibold">Find Food</button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Quick Impact Row -->
+                <div class="d-flex flex-wrap gap-4 pt-1">
+                    <div>
+                        <div class="h5 fw-bold mb-0 text-dark">1,420+</div>
+                        <small class="text-muted">Meals rescued this week</small>
+                    </div>
+                    <div>
+                        <div class="h5 fw-bold mb-0 text-dark">85</div>
+                        <small class="text-muted">Local partner shops</small>
+                    </div>
+                    <div>
+                        <div class="h5 fw-bold mb-0 text-dark">65%</div>
+                        <small class="text-muted">Average savings per bag</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="rounded-4 overflow-hidden border shadow-sm">
+                    <img src="{{ url_for('static', filename='images/hero-food.jpg') }}"
+                         alt="Fresh artisan pastries, sourdough loaves, and cafe salads packed in kraft rescue bags"
+                         class="img-fluid w-100" style="aspect-ratio: 4/3; object-fit: cover;">
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Surplus Food Bags (3-Column Grid) -->
+<section class="py-5">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-end mb-4">
+            <div>
+                <h2 class="h3 fw-bold text-dark mb-1">Featured Surplus Bags Near You</h2>
+                <p class="text-muted mb-0">Freshly packed today for evening pickup. Reserve before they sell out.</p>
+            </div>
+            <a href="{{ url_for('browse') }}" class="text-success fw-semibold text-decoration-none">Browse all bags &rarr;</a>
+        </div>
+
+        <div class="row g-4">
+            {% for bag in featured_bags %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 border shadow-sm feature-card">
+                    <div class="position-relative">
+                        {% if bag.image_url %}
+                        <img src="{{ bag.image_url }}" class="card-img-top" alt="{{ bag.title }} from {{ bag.shop_name }}" style="height: 200px; object-fit: cover;">
+                        {% else %}
+                        <div class="bg-success-subtle d-flex align-items-center justify-content-center text-success" style="height: 200px;">
+                            <span class="material-symbols-outlined" style="font-size: 3rem;" aria-hidden="true">lunch_dining</span>
+                        </div>
+                        {% endif %}
+                        <span class="badge bg-white text-dark border shadow-sm position-absolute top-0 start-0 m-2">
+                            {{ bag.quantity_available }} left
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <small class="text-success fw-semibold">{{ bag.shop_name }} &middot; {{ bag.location }}</small>
+                        <h3 class="h5 card-title fw-bold mt-1">{{ bag.title }}</h3>
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for tag in bag.tags %}
+                            <span class="badge bg-success-subtle text-success-emphasis">{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                        <p class="small text-muted mb-0">{{ bag.pickup_window }}</p>
+                    </div>
+                    <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="h5 fw-bold text-success mb-0">&pound;{{ "%.2f"|format(bag.discounted_price) }}</span>
+                            <small class="text-muted text-decoration-line-through ms-1">&pound;{{ "%.2f"|format(bag.original_price) }}</small>
+                        </div>
+                        <a href="{{ url_for('bag_detail', bag_id=bag.id) }}" class="btn btn-success btn-sm fw-semibold">Reserve</a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

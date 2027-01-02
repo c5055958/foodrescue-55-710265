@@ -1,0 +1,476 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — SurplusBite{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 fw-bold text-dark mb-1">User &amp; Vendor Dashboard</h1>
+            <p class="text-muted mb-0">Track your rescued food pickups and manage your shop's surplus listings.</p>
+        </div>
+        {% if is_vendor_or_admin %}
+        <a href="{{ url_for('post_surplus') }}" class="btn btn-success fw-semibold d-inline-flex align-items-center gap-1">
+            <span class="material-symbols-outlined fs-5" aria-hidden="true">add</span>
+            <span>Post Surplus Bag</span>
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Accessible Bootstrap 5 Nav Tabs -->
+    <ul class="nav nav-tabs mb-4" id="dashboardTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 {% if active_tab == 'reservations' %}active text-success{% else %}text-muted{% endif %}"
+                    id="tab-reservations" data-bs-toggle="tab" data-bs-target="#panel-reservations"
+                    type="button" role="tab" aria-controls="panel-reservations"
+                    aria-selected="{{ 'true' if active_tab == 'reservations' else 'false' }}">
+                <span class="material-symbols-outlined fs-5" aria-hidden="true">receipt_long</span>
+                <span>My Reservations ({{ my_reservations|length }})</span>
+            </button>
+        </li>
+        {% if is_vendor_or_admin %}
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 {% if active_tab == 'listings' %}active text-success{% else %}text-muted{% endif %}"
+                    id="tab-listings" data-bs-toggle="tab" data-bs-target="#panel-listings"
+                    type="button" role="tab" aria-controls="panel-listings"
+                    aria-selected="{{ 'true' if active_tab == 'listings' else 'false' }}">
+                <span class="material-symbols-outlined fs-5" aria-hidden="true">storefront</span>
+                <span>My Surplus Listings ({{ my_listings|length }})</span>
+            </button>
+        </li>
+        {% endif %}
+    </ul>
+
+    <div class="tab-content" id="dashboardTabsContent">
+        <!-- Tab 1: My Reservations -->
+        <div class="tab-pane fade {% if active_tab == 'reservations' %}show active{% endif %}"
+             id="panel-reservations" role="tabpanel" aria-labelledby="tab-reservations" tabindex="0">
+            {% if my_reservations %}
+            <div class="card border shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Code</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Surplus Bag</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Shop</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Pickup Window</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Total</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Status</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for res in my_reservations %}
+                            <tr>
+                                <td class="px-4 py-3 font-monospace small fw-semibold">#{{ res.reservation_code }}</td>
+                                <td class="px-4 py-3 fw-semibold">{{ res.bag_title }} ({{ res.quantity }}x)</td>
+                                <td class="px-4 py-3 text-muted">{{ res.shop_name }}</td>
+                                <td class="px-4 py-3 text-muted small">{{ res.pickup_window }}</td>
+                                <td class="px-4 py-3 fw-semibold">&pound;{{ "%.2f"|format(res.total_price) }}</td>
+                                <td class="px-4 py-3">
+                                    {% if res.status == 'Reserved' %}
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Reserved</span>
+                                    {% elif res.status == 'Collected' %}
+                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-1">Collected</span>
+                                    {% else %}
+                                        <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-3 py-1">Cancelled</span>
+                                        {% if res.cancel_reason %}
+                                            <div class="small text-muted mt-1">{{ res.cancel_reason }}</div>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        <button type="button"
+                                                class="btn btn-outline-success btn-sm fw-semibold view-order-btn"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#orderDetailModal"
+                                                data-code="#{{ res.reservation_code }}"
+                                                data-title="{{ res.bag_title }}"
+                                                data-shop="{{ res.shop_name }}"
+                                                data-location="{{ res.location }}"
+                                                data-window="{{ res.pickup_window }}"
+                                                data-instructions="{{ res.pickup_instructions }}"
+                                                data-description="{{ res.bag_description }}"
+                                                data-qty="{{ res.quantity }}"
+                                                data-total="&pound;{{ '%.2f'|format(res.total_price) }}"
+                                                data-status="{{ res.status }}"
+                                                data-pickup-name="{{ res.pickup_name }}"
+                                                data-pickup-phone="{{ res.pickup_phone or 'Not provided' }}"
+                                                data-created="{{ res.created_at }}"
+                                                data-cancel-reason="{{ res.cancel_reason or '' }}"
+                                                data-image="{{ res.image_url or '' }}">
+                                            View Order
+                                        </button>
+                                        {% if res.status == 'Reserved' %}
+                                        <button type="button"
+                                                class="btn btn-outline-danger btn-sm fw-semibold cancel-order-btn"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#cancelOrderModal"
+                                                data-action="{{ url_for('cancel_reservation', reservation_id=res.id) }}"
+                                                data-code="#{{ res.reservation_code }}"
+                                                data-title="{{ res.bag_title }}">
+                                            Cancel Order
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="card border shadow-sm p-5 text-center">
+                <span class="material-symbols-outlined text-muted mb-2" style="font-size: 2.5rem;" aria-hidden="true">shopping_bag</span>
+                <h2 class="h5 fw-bold">No reservations yet</h2>
+                <p class="text-muted mb-3">Browse local surplus food bags and reserve your first discounted meal.</p>
+                <div>
+                    <a href="{{ url_for('browse') }}" class="btn btn-success fw-semibold">Browse Surplus Bags</a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if is_vendor_or_admin %}
+        <!-- Tab 2: My Surplus Listings & Incoming Orders -->
+        <div class="tab-pane fade {% if active_tab == 'listings' %}show active{% endif %}"
+             id="panel-listings" role="tabpanel" aria-labelledby="tab-listings" tabindex="0">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                <p class="text-muted mb-0">Manage your shop's active surplus food bags or export listing records.</p>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('export_csv', type='listings') }}" class="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center gap-1">
+                        <span class="material-symbols-outlined fs-6" aria-hidden="true">download</span>
+                        <span>Export Listings CSV</span>
+                    </a>
+                    <a href="{{ url_for('export_csv', type='reservations') }}" class="btn btn-outline-secondary btn-sm fw-semibold d-inline-flex align-items-center gap-1">
+                        <span class="material-symbols-outlined fs-6" aria-hidden="true">download</span>
+                        <span>Export Orders CSV</span>
+                    </a>
+                </div>
+            </div>
+
+            {% if my_listings %}
+            <div class="card border shadow-sm overflow-hidden mb-5">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Listing Title</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Price</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Qty Left</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Pickup Window</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Status</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for bag in my_listings %}
+                            <tr>
+                                <td class="px-4 py-3">
+                                    <a href="{{ url_for('bag_detail', bag_id=bag.id) }}" class="fw-semibold text-dark text-decoration-none">{{ bag.title }}</a>
+                                    <div class="small text-muted">{{ bag.reservation_count }} reservation{{ '' if bag.reservation_count == 1 else 's' }}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span class="fw-semibold">&pound;{{ "%.2f"|format(bag.discounted_price) }}</span>
+                                    <small class="text-muted text-decoration-line-through ms-1">&pound;{{ "%.2f"|format(bag.original_price) }}</small>
+                                </td>
+                                <td class="px-4 py-3">{{ bag.quantity_available }}</td>
+                                <td class="px-4 py-3 text-muted small">{{ bag.pickup_window }}</td>
+                                <td class="px-4 py-3">
+                                    {% if bag.status == 'approved' %}
+                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-1">Approved</span>
+                                    {% elif bag.status == 'pending' %}
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Pending</span>
+                                    {% else %}
+                                        <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-3 py-1">Removed</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <div class="d-inline-flex gap-2">
+                                        <a href="{{ url_for('edit_surplus', bag_id=bag.id) }}" class="btn btn-outline-secondary btn-sm fw-semibold">Edit</a>
+                                        <form method="POST" action="{{ url_for('delete_surplus', bag_id=bag.id) }}" onsubmit="return confirm('Remove this surplus listing?');">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="card border shadow-sm p-4 text-center mb-5">
+                <p class="text-muted mb-2">You haven't posted any surplus food bags yet.</p>
+                <div>
+                    <a href="{{ url_for('post_surplus') }}" class="btn btn-success btn-sm fw-semibold">Post Your First Bag</a>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Incoming Customer Reservations -->
+            <h2 class="h5 fw-bold text-dark mb-3">Incoming Customer Reservations</h2>
+            {% if incoming_reservations %}
+            <div class="card border shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Code</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Customer</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Surplus Bag</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Total</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold">Current Status</th>
+                                <th scope="col" class="px-4 py-3 small text-muted fw-semibold text-end">Update Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in incoming_reservations %}
+                            <tr>
+                                <td class="px-4 py-3 font-monospace small fw-semibold">#{{ order.reservation_code }}</td>
+                                <td class="px-4 py-3">
+                                    <div class="fw-semibold">{{ order.pickup_name or order.customer_name }}</div>
+                                    <div class="small text-muted">{{ order.customer_email }}</div>
+                                </td>
+                                <td class="px-4 py-3">{{ order.bag_title }} ({{ order.quantity }}x)</td>
+                                <td class="px-4 py-3 fw-semibold">&pound;{{ "%.2f"|format(order.total_price) }}</td>
+                                <td class="px-4 py-3">
+                                    {% if order.status == 'Reserved' %}
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1">Reserved</span>
+                                    {% elif order.status == 'Collected' %}
+                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-1">Collected</span>
+                                    {% else %}
+                                        <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-3 py-1">Cancelled</span>
+                                        {% if order.cancel_reason %}
+                                            <div class="small text-muted mt-1">{{ order.cancel_reason }}</div>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <form method="POST"
+                                          action="{{ url_for('update_reservation_status', reservation_id=order.id) }}"
+                                          class="d-inline-flex gap-2 align-items-center justify-content-end vendor-status-form"
+                                          data-code="#{{ order.reservation_code }}"
+                                          data-title="{{ order.bag_title }}"
+                                          data-action="{{ url_for('update_reservation_status', reservation_id=order.id) }}">
+                                        <label for="status-{{ order.id }}" class="visually-hidden">Reservation status</label>
+                                        <select id="status-{{ order.id }}" name="status" class="form-select form-select-sm" style="width: auto;">
+                                            <option value="Reserved" {% if order.status == 'Reserved' %}selected{% endif %}>Reserved</option>
+                                            <option value="Collected" {% if order.status == 'Collected' %}selected{% endif %}>Collected</option>
+                                            <option value="Cancelled" {% if order.status == 'Cancelled' %}selected{% endif %}>Cancelled</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-success btn-sm fw-semibold">Update</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="card border shadow-sm p-4 text-center">
+                <p class="text-muted mb-0">No incoming reservations for your listings yet.</p>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- View Ordered Item Popup Modal -->
+<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-labelledby="orderDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title h5 fw-bold mb-0" id="orderDetailModalLabel">Order Details</h2>
+                    <small class="text-muted font-monospace" id="modal-order-code"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3 align-items-start">
+                    <div class="col-md-5" id="modal-order-img-wrap">
+                        <img id="modal-order-img" src="" alt="Ordered food bag" class="img-fluid rounded border w-100" style="height: 190px; object-fit: cover;">
+                    </div>
+                    <div class="col-md-7 d-flex flex-column gap-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span id="modal-order-status" class="badge rounded-pill px-3 py-1"></span>
+                            <span class="small text-muted" id="modal-order-created"></span>
+                        </div>
+                        <h3 class="h5 fw-bold mb-0" id="modal-order-title"></h3>
+                        <p class="small text-success fw-semibold mb-0" id="modal-order-shop"></p>
+                        <p class="small text-muted mb-1" id="modal-order-desc"></p>
+                        <div class="bg-light border rounded p-3 small d-flex flex-column gap-1">
+                            <div><strong>Pickup Window:</strong> <span id="modal-order-window"></span></div>
+                            <div><strong>Pickup Address:</strong> <span id="modal-order-location"></span></div>
+                            <div><strong>Instructions:</strong> <span id="modal-order-instructions"></span></div>
+                            <div><strong>Pickup Name:</strong> <span id="modal-order-pickup-name"></span> &middot; <span id="modal-order-pickup-phone"></span></div>
+                            <div><strong>Quantity:</strong> <span id="modal-order-qty"></span>x &middot; <strong>Total Due:</strong> <span id="modal-order-total" class="fw-bold text-success"></span></div>
+                        </div>
+                        <div id="modal-order-cancel-box" class="alert alert-danger py-2 px-3 small mb-0 d-none">
+                            <strong>Cancellation Note:</strong> <span id="modal-order-cancel-reason"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary fw-semibold" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Customer Cancel Order Modal (Requires Reason Note) -->
+<div class="modal fade" id="cancelOrderModal" tabindex="-1" aria-labelledby="cancelOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" id="cancelOrderForm" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5 fw-bold text-danger mb-0" id="cancelOrderModalLabel">Cancel Order</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-3">
+                <p class="small text-muted mb-0">
+                    Cancelling <strong id="cancel-modal-summary"></strong> will restore the bags back to the shop's stock and alert the vendor.
+                </p>
+                <div>
+                    <span class="form-label small fw-semibold d-block mb-1">Quick reasons:</span>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-cancel-reason" data-target="customer-cancel-reason" data-reason="Changed my plans">Changed plans</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-cancel-reason" data-target="customer-cancel-reason" data-reason="Cannot make the pickup window">Missed pickup window</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-cancel-reason" data-target="customer-cancel-reason" data-reason="Ordered by mistake">Ordered by mistake</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="customer-cancel-reason" class="form-label fw-semibold">Reason for cancellation <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="customer-cancel-reason" name="cancel_reason" rows="3"
+                              required minlength="3" placeholder="Please explain why you are cancelling this order..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary fw-semibold" data-bs-dismiss="modal">Keep Order</button>
+                <button type="submit" class="btn btn-danger fw-semibold">Confirm Cancellation</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if is_vendor_or_admin %}
+<!-- Vendor Cancel Order Modal (Requires Reason Note) -->
+<div class="modal fade" id="vendorCancelModal" tabindex="-1" aria-labelledby="vendorCancelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" id="vendorCancelForm" class="modal-content">
+            <input type="hidden" name="status" value="Cancelled">
+            <div class="modal-header">
+                <h2 class="modal-title h5 fw-bold text-danger mb-0" id="vendorCancelModalLabel">Cancel Customer Order</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-3">
+                <p class="small text-muted mb-0">
+                    Cancelling <strong id="vendor-cancel-summary"></strong> will notify the customer and return the bags to your stock.
+                </p>
+                <div>
+                    <span class="form-label small fw-semibold d-block mb-1">Quick reasons:</span>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-cancel-reason" data-target="vendor-cancel-reason" data-reason="Out of surplus stock today">Out of surplus stock</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-cancel-reason" data-target="vendor-cancel-reason" data-reason="Shop closed early">Shop closed early</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-cancel-reason" data-target="vendor-cancel-reason" data-reason="Customer no-show">Customer no-show</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="vendor-cancel-reason" class="form-label fw-semibold">Reason for cancellation <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="vendor-cancel-reason" name="cancel_reason" rows="3"
+                              required minlength="3" placeholder="Enter a note explaining why this order is cancelled..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary fw-semibold" data-bs-dismiss="modal">Back</button>
+                <button type="submit" class="btn btn-danger fw-semibold">Cancel &amp; Notify Customer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<script>
+    (function () {
+        // Populate Order Detail Popup Modal
+        document.querySelectorAll(".view-order-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                document.getElementById("orderDetailModalLabel").textContent = btn.dataset.title;
+                document.getElementById("modal-order-code").textContent = btn.dataset.code;
+                document.getElementById("modal-order-title").textContent = btn.dataset.title;
+                document.getElementById("modal-order-shop").textContent = btn.dataset.shop;
+                document.getElementById("modal-order-desc").textContent = btn.dataset.description;
+                document.getElementById("modal-order-window").textContent = btn.dataset.window;
+                document.getElementById("modal-order-location").textContent = btn.dataset.location;
+                document.getElementById("modal-order-instructions").textContent = btn.dataset.instructions;
+                document.getElementById("modal-order-pickup-name").textContent = btn.dataset.pickupName;
+                document.getElementById("modal-order-pickup-phone").textContent = btn.dataset.pickupPhone;
+                document.getElementById("modal-order-qty").textContent = btn.dataset.qty;
+                document.getElementById("modal-order-total").innerHTML = btn.dataset.total;
+                document.getElementById("modal-order-created").textContent = btn.dataset.created;
+
+                var statusEl = document.getElementById("modal-order-status");
+                statusEl.textContent = btn.dataset.status;
+                statusEl.className = "badge rounded-pill px-3 py-1 ";
+                if (btn.dataset.status === "Reserved") statusEl.className += "bg-warning-subtle text-warning-emphasis";
+                else if (btn.dataset.status === "Collected") statusEl.className += "bg-success-subtle text-success-emphasis";
+                else statusEl.className += "bg-danger-subtle text-danger-emphasis";
+
+                var imgWrap = document.getElementById("modal-order-img-wrap");
+                var imgEl = document.getElementById("modal-order-img");
+                if (btn.dataset.image) {
+                    imgEl.src = btn.dataset.image;
+                    imgWrap.classList.remove("d-none");
+                } else {
+                    imgWrap.classList.add("d-none");
+                }
+
+                var cancelBox = document.getElementById("modal-order-cancel-box");
+                if (btn.dataset.cancelReason) {
+                    document.getElementById("modal-order-cancel-reason").textContent = btn.dataset.cancelReason;
+                    cancelBox.classList.remove("d-none");
+                } else {
+                    cancelBox.classList.add("d-none");
+                }
+            });
+        });
+
+        // Populate Customer Cancel Order Modal
+        document.querySelectorAll(".cancel-order-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                document.getElementById("cancelOrderForm").action = btn.dataset.action;
+                document.getElementById("cancel-modal-summary").textContent = btn.dataset.code + " — " + btn.dataset.title;
+                document.getElementById("customer-cancel-reason").value = "";
+            });
+        });
+
+        // Quick-fill preset cancellation reasons
+        document.querySelectorAll(".quick-cancel-reason").forEach(function (chip) {
+            chip.addEventListener("click", function () {
+                var target = document.getElementById(chip.dataset.target);
+                if (target) target.value = chip.dataset.reason;
+            });
+        });
+
+        // Intercept Vendor status update when selecting Cancelled to capture reason note
+        document.querySelectorAll(".vendor-status-form").forEach(function (form) {
+            form.addEventListener("submit", function (e) {
+                if (form.status.value === "Cancelled") {
+                    e.preventDefault();
+                    document.getElementById("vendorCancelForm").action = form.dataset.action;
+                    document.getElementById("vendor-cancel-summary").textContent = form.dataset.code + " — " + form.dataset.title;
+                    document.getElementById("vendor-cancel-reason").value = "";
+                    var modal = new bootstrap.Modal(document.getElementById("vendorCancelModal"));
+                    modal.show();
+                }
+            });
+        });
+    })();
+</script>
+{% endblock %}

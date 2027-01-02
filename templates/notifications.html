@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications — SurplusBite{% endblock %}
+
+{% macro render_notification_card(item) %}
+<article class="card border shadow-sm {% if item.is_read == 0 %}border-start border-4 border-success{% else %}bg-white{% endif %}">
+    <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div class="d-flex align-items-start gap-3 flex-grow-1" style="cursor: pointer;"
+             data-bs-toggle="modal" data-bs-target="#notificationDetailModal"
+             data-notif-id="{{ item.id }}"
+             data-title="{{ item.title }}"
+             data-message="{{ item.message }}"
+             data-alert-type="{{ item.alert_type }}"
+             data-is-read="{{ item.is_read }}"
+             data-created="{{ item.created_at }}"
+             data-code="{{ item.reservation_code or '' }}"
+             data-bag-title="{{ item.bag_title or '' }}"
+             data-shop-name="{{ item.shop_name or '' }}"
+             data-pickup-window="{{ item.pickup_window or '' }}"
+             data-location="{{ item.location or '' }}"
+             data-order-qty="{{ item.order_qty or '' }}"
+             data-total-price="{{ '%.2f'|format(item.total_price) if item.total_price is not none else '' }}"
+             data-order-status="{{ item.order_status or '' }}"
+             data-cancel-reason="{{ item.cancel_reason or '' }}"
+             data-read-url="{{ url_for('mark_notification_read', notif_id=item.id) }}">
+            {% if item.alert_type == 'success' %}
+                <span class="badge rounded-circle bg-success-subtle text-success-emphasis p-2">
+                    <span class="material-symbols-outlined fs-5" aria-hidden="true">check_circle</span>
+                </span>
+            {% elif item.alert_type == 'warning' %}
+                <span class="badge rounded-circle bg-warning-subtle text-warning-emphasis p-2">
+                    <span class="material-symbols-outlined fs-5" aria-hidden="true">warning</span>
+                </span>
+            {% elif item.alert_type == 'danger' %}
+                <span class="badge rounded-circle bg-danger-subtle text-danger-emphasis p-2">
+                    <span class="material-symbols-outlined fs-5" aria-hidden="true">cancel</span>
+                </span>
+            {% else %}
+                <span class="badge rounded-circle bg-primary-subtle text-primary-emphasis p-2">
+                    <span class="material-symbols-outlined fs-5" aria-hidden="true">notifications</span>
+                </span>
+            {% endif %}
+
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h2 class="h6 fw-bold text-dark mb-0">{{ item.title }}</h2>
+                    {% if item.is_read == 0 %}
+                    <span class="badge rounded-pill bg-success text-white">Unread</span>
+                    {% else %}
+                    <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">Read</span>
+                    {% endif %}
+                    {% if item.reservation_code %}
+                    <span class="badge bg-light text-dark border font-monospace">#{{ item.reservation_code }}</span>
+                    {% endif %}
+                </div>
+                <p class="mb-1 text-dark">{{ item.message }}</p>
+                <small class="text-muted">{{ item.created_at }} &middot; Click to view details</small>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm fw-semibold notif-detail-btn"
+                    data-bs-toggle="modal"
+                    data-bs-target="#notificationDetailModal"
+                    data-notif-id="{{ item.id }}"
+                    data-title="{{ item.title }}"
+                    data-message="{{ item.message }}"
+                    data-alert-type="{{ item.alert_type }}"
+                    data-is-read="{{ item.is_read }}"
+                    data-created="{{ item.created_at }}"
+                    data-code="{{ item.reservation_code or '' }}"
+                    data-bag-title="{{ item.bag_title or '' }}"
+                    data-shop-name="{{ item.shop_name or '' }}"
+                    data-pickup-window="{{ item.pickup_window or '' }}"
+                    data-location="{{ item.location or '' }}"
+                    data-order-qty="{{ item.order_qty or '' }}"
+                    data-total-price="{{ '%.2f'|format(item.total_price) if item.total_price is not none else '' }}"
+                    data-order-status="{{ item.order_status or '' }}"
+                    data-cancel-reason="{{ item.cancel_reason or '' }}"
+                    data-read-url="{{ url_for('mark_notification_read', notif_id=item.id) }}">
+                View Details
+            </button>
+            {% if item.is_read == 0 %}
+            <form method="POST" action="{{ url_for('mark_notification_read', notif_id=item.id) }}">
+                <button type="submit" class="btn btn-outline-success btn-sm fw-semibold">Mark Read</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</article>
+{% endmacro %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 fw-bold text-dark mb-1">
+                Notifications &amp; Order Alerts
+                {% if unread_notifications|length > 0 %}
+                <span class="badge rounded-pill bg-danger fs-6 align-middle ms-2">{{ unread_notifications|length }} unread</span>
+                {% endif %}
+            </h1>
+            <p class="text-muted mb-0">Click any notification to view full order and cancellation details.</p>
+        </div>
+
+        <div class="d-flex gap-2">
+            {% if unread_notifications|length > 0 %}
+            <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+                <button type="submit" class="btn btn-outline-success fw-semibold d-inline-flex align-items-center gap-1">
+                    <span class="material-symbols-outlined fs-6" aria-hidden="true">done_all</span>
+                    <span>Mark All as Read</span>
+                </button>
+            </form>
+            {% endif %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn-success fw-semibold">Go to Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Unread & Read Tabs -->
+    <ul class="nav nav-tabs mb-4" id="notificationTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 {% if active_tab == 'unread' %}active text-success{% else %}text-muted{% endif %}"
+                    id="tab-unread" data-bs-toggle="tab" data-bs-target="#panel-unread"
+                    type="button" role="tab" aria-controls="panel-unread"
+                    aria-selected="{{ 'true' if active_tab == 'unread' else 'false' }}">
+                <span class="material-symbols-outlined fs-5" aria-hidden="true">mark_email_unread</span>
+                <span>Unread ({{ unread_notifications|length }})</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 {% if active_tab == 'read' %}active text-success{% else %}text-muted{% endif %}"
+                    id="tab-read" data-bs-toggle="tab" data-bs-target="#panel-read"
+                    type="button" role="tab" aria-controls="panel-read"
+                    aria-selected="{{ 'true' if active_tab == 'read' else 'false' }}">
+                <span class="material-symbols-outlined fs-5" aria-hidden="true">drafts</span>
+                <span>Read ({{ read_notifications|length }})</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="notificationTabsContent">
+        <!-- Tab 1: Unread Notifications -->
+        <div class="tab-pane fade {% if active_tab == 'unread' %}show active{% endif %}"
+             id="panel-unread" role="tabpanel" aria-labelledby="tab-unread" tabindex="0">
+            {% if unread_notifications %}
+            <div class="d-flex flex-column gap-3">
+                {% for item in unread_notifications %}
+                    {{ render_notification_card(item) }}
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="card border shadow-sm p-5 text-center">
+                <span class="material-symbols-outlined text-success mb-2" style="font-size: 2.5rem;" aria-hidden="true">notifications_active</span>
+                <h2 class="h5 fw-bold">You're all caught up</h2>
+                <p class="text-muted mb-0">No unread alerts right now. Check the Read tab for past notifications.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Tab 2: Read Notifications -->
+        <div class="tab-pane fade {% if active_tab == 'read' %}show active{% endif %}"
+             id="panel-read" role="tabpanel" aria-labelledby="tab-read" tabindex="0">
+            {% if read_notifications %}
+            <div class="d-flex flex-column gap-3">
+                {% for item in read_notifications %}
+                    {{ render_notification_card(item) }}
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="card border shadow-sm p-5 text-center">
+                <span class="material-symbols-outlined text-muted mb-2" style="font-size: 2.5rem;" aria-hidden="true">inbox</span>
+                <h2 class="h5 fw-bold">No read notifications yet</h2>
+                <p class="text-muted mb-0">Notifications you mark as read will appear here.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Notification Detail Popup Modal -->
+<div class="modal fade" id="notificationDetailModal" tabindex="-1" aria-labelledby="notifModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title h5 fw-bold mb-0" id="notifModalTitle">Notification Details</h2>
+                    <small class="text-muted" id="notif-modal-created"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span id="notif-modal-status-badge" class="badge rounded-pill"></span>
+                    <span id="notif-modal-code" class="badge bg-light text-dark border font-monospace d-none"></span>
+                </div>
+                <p class="mb-0 text-dark" id="notif-modal-message"></p>
+
+                <div id="notif-modal-order-box" class="bg-light border rounded p-3 small d-flex flex-column gap-1 d-none">
+                    <div><strong>Food Bag:</strong> <span id="notif-modal-bag"></span></div>
+                    <div><strong>Shop:</strong> <span id="notif-modal-shop"></span></div>
+                    <div><strong>Pickup Window:</strong> <span id="notif-modal-window"></span></div>
+                    <div><strong>Quantity &amp; Total:</strong> <span id="notif-modal-qty-total"></span></div>
+                    <div><strong>Order Status:</strong> <span id="notif-modal-order-status" class="fw-semibold"></span></div>
+                </div>
+
+                <div id="notif-modal-cancel-box" class="alert alert-warning py-2 px-3 small mb-0 d-none">
+                    <strong>Cancellation Reason:</strong> <span id="notif-modal-cancel-reason"></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <form method="POST" id="notifModalMarkReadForm" class="d-none">
+                    <button type="submit" class="btn btn-outline-success fw-semibold">Mark as Read</button>
+                </form>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-success fw-semibold">Open Dashboard</a>
+                <button type="button" class="btn btn-outline-secondary fw-semibold" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var modalEl = document.getElementById("notificationDetailModal");
+        if (!modalEl) return;
+
+        modalEl.addEventListener("show.bs.modal", function (event) {
+            var trigger = event.relatedTarget;
+            if (!trigger) return;
+
+            document.getElementById("notifModalTitle").textContent = trigger.dataset.title;
+            document.getElementById("notif-modal-created").textContent = trigger.dataset.created;
+            document.getElementById("notif-modal-message").textContent = trigger.dataset.message;
+
+            var statusBadge = document.getElementById("notif-modal-status-badge");
+            if (trigger.dataset.isRead === "0") {
+                statusBadge.textContent = "Unread";
+                statusBadge.className = "badge rounded-pill bg-success text-white";
+            } else {
+                statusBadge.textContent = "Read";
+                statusBadge.className = "badge rounded-pill bg-secondary-subtle text-secondary-emphasis";
+            }
+
+            var codeBadge = document.getElementById("notif-modal-code");
+            if (trigger.dataset.code) {
+                codeBadge.textContent = "#" + trigger.dataset.code;
+                codeBadge.classList.remove("d-none");
+            } else {
+                codeBadge.classList.add("d-none");
+            }
+
+            var orderBox = document.getElementById("notif-modal-order-box");
+            if (trigger.dataset.bagTitle) {
+                document.getElementById("notif-modal-bag").textContent = trigger.dataset.bagTitle;
+                document.getElementById("notif-modal-shop").textContent = trigger.dataset.shopName + " (" + trigger.dataset.location + ")";
+                document.getElementById("notif-modal-window").textContent = trigger.dataset.pickupWindow;
+                document.getElementById("notif-modal-qty-total").textContent =
+                    trigger.dataset.orderQty + "x — \u00A3" + trigger.dataset.totalPrice;
+                document.getElementById("notif-modal-order-status").textContent = trigger.dataset.orderStatus;
+                orderBox.classList.remove("d-none");
+            } else {
+                orderBox.classList.add("d-none");
+            }
+
+            var cancelBox = document.getElementById("notif-modal-cancel-box");
+            if (trigger.dataset.cancelReason) {
+                document.getElementById("notif-modal-cancel-reason").textContent = trigger.dataset.cancelReason;
+                cancelBox.classList.remove("d-none");
+            } else {
+                cancelBox.classList.add("d-none");
+            }
+
+            var readForm = document.getElementById("notifModalMarkReadForm");
+            if (trigger.dataset.isRead === "0") {
+                readForm.action = trigger.dataset.readUrl;
+                readForm.classList.remove("d-none");
+            } else {
+                readForm.classList.add("d-none");
+            }
+        });
+    })();
+</script>
+{% endblock %}
